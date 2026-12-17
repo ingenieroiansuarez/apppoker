@@ -104,7 +104,7 @@ describe('ajustes', () => {
       target: { value: '  ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar ajustes' }));
-    expect((await screen.findByText(/Revisa/)).textContent).toBe('Revisa el nombre de la casa.');
+    expect(await screen.findByText('Revisa el nombre de la casa.')).toBeDefined();
   });
 
   it('pide la cuota si se borra', async () => {
@@ -145,10 +145,16 @@ describe('ajustes', () => {
     expect(screen.getByText('Escribe tu PIN actual')).toBeDefined();
   });
 
-  it('la pestaña Diagnóstico muestra el autodiagnóstico', async () => {
+  it('"Revisar el celular" está en Ajustes y vuelve a Ajustes', async () => {
     await openApp();
-    fireEvent.click(screen.getByRole('button', { name: 'Diagnóstico' }));
-    expect(await screen.findByText('Autodiagnóstico')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Diagnóstico' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisar el celular' }));
+    expect(await screen.findByText('La base de datos')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Ajustes' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '← Ajustes' }));
+    expect(await screen.findByRole('button', { name: 'Revisar el celular' })).toBeDefined();
   });
 });
 

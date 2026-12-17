@@ -36,7 +36,9 @@ export function SettingsScreen({
   onChangePin,
   onLock,
   onRestored,
+  onDiagnostics,
 }: {
+  readonly onDiagnostics: () => void;
   readonly onChangePin: () => void;
   readonly onLock: () => void;
   /** Se restauró un respaldo: la app se vuelve a abrir con el PIN del respaldo. */
@@ -175,6 +177,14 @@ export function SettingsScreen({
             Bloquear la app
           </Button>
         </div>
+      </Section>
+      <Section title="Este celular">
+        <p className="mb-3 text-sm text-ink-300">
+          Revisa que la base, la cámara y las alarmas funcionen antes de una noche.
+        </p>
+        <Button variant="secondary" icon="pulse" onClick={onDiagnostics}>
+          Revisar el celular
+        </Button>
       </Section>
     </div>
   );

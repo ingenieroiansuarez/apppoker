@@ -49,7 +49,6 @@ const TABS: readonly { readonly id: TabId; readonly label: string; readonly icon
   { id: 'sessions', label: 'Mesas', icon: 'table' },
   { id: 'players', label: 'Jugadores', icon: 'players' },
   { id: 'settings', label: 'Ajustes', icon: 'settings' },
-  { id: 'diagnostics', label: 'Diagnóstico', icon: 'pulse' },
 ];
 
 type TabId = 'sessions' | 'players' | 'settings' | 'diagnostics';
@@ -97,7 +96,7 @@ export function App({
         }
       : gate.kind === 'open' && tab !== 'sessions'
         ? () => {
-            setTab('sessions');
+            setTab(tab === 'diagnostics' ? 'settings' : 'sessions');
           }
         : null,
   );
@@ -182,6 +181,7 @@ export function App({
                         gate={gate}
                         setGate={setGate}
                         tab={tab}
+                        setTab={setTab}
                         runSelfTest={runSelfTest}
                         device={device}
                       />
@@ -193,7 +193,9 @@ export function App({
                       >
                         <ul className="mx-auto flex max-w-md rounded-3xl border border-white/[0.07] bg-ink-900/90 p-1.5 shadow-[0_-10px_40px_-10px_rgb(0_0_0/0.9)] backdrop-blur-md">
                           {TABS.map((item) => {
-                            const current = tab === item.id;
+                            // "Revisar el celular" vive dentro de Ajustes (revisión de QA, punto 27).
+                            const current =
+                              tab === item.id || (tab === 'diagnostics' && item.id === 'settings');
                             return (
                               <li key={item.id} className="flex-1">
                                 <button
@@ -245,12 +247,14 @@ function Body({
   gate,
   setGate,
   tab,
+  setTab,
   runSelfTest,
   device,
 }: {
   readonly gate: Gate;
   readonly setGate: (gate: Gate) => void;
   readonly tab: TabId;
+  readonly setTab: (tab: TabId) => void;
   readonly runSelfTest: () => Promise<CheckResult[]>;
   readonly device: DeviceServices | undefined;
 }): React.JSX.Element {
@@ -302,10 +306,21 @@ function Body({
               onRestored={() => {
                 setGate({ kind: 'locked' });
               }}
+              onDiagnostics={() => {
+                setTab('diagnostics');
+              }}
             />
           );
         case 'diagnostics':
-          return <DiagnosticsScreen runSelfTest={runSelfTest} device={device} />;
+          return (
+            <DiagnosticsScreen
+              runSelfTest={runSelfTest}
+              device={device}
+              onBack={() => {
+                setTab('settings');
+              }}
+            />
+          );
       }
   }
 }
