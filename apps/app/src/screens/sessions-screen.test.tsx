@@ -294,3 +294,50 @@ describe('lista de mesas', () => {
     expect(await screen.findByRole('button', { name: '← Mesas' })).toBeDefined();
   });
 });
+
+describe('mesa sencilla', () => {
+  it('sin jugadores en el grupo propone la mesa sencilla con 8 por número', async () => {
+    await setup([]);
+    await clickSoon('Nueva mesa libre');
+    expect((await screen.findByRole<HTMLInputElement>('radio', { name: /Sencilla/ })).checked).toBe(
+      true,
+    );
+    expect(screen.getByLabelText('Cantidad de jugadores').textContent).toBe('8');
+  });
+
+  it('se abre con la cantidad, cada compra queda autorizada sin foto ni PIN, y se le pone nombre', async () => {
+    const photos = testPhotos();
+    const deps = await setup(['Ana'], photos);
+    await clickSoon('Nueva mesa libre');
+    fireEvent.click(await screen.findByRole('radio', { name: /Sencilla/ }));
+    click('Uno menos');
+    for (let i = 0; i < 5; i += 1) click('Uno menos');
+    expect(screen.getByLabelText('Cantidad de jugadores').textContent).toBe('2');
+    click('Uno más');
+    click('Abrir la mesa');
+    expect(await screen.findByText(/Mesa sencilla/)).toBeDefined();
+
+    await startPurchase('Jugador 2', 'Efectivo');
+    expect(
+      await screen.findByText('Jugador 2: entrada anotada. Entrégale 10.000 fichas.'),
+    ).toBeDefined();
+
+    const [summary] = await listSessions(deps);
+    if (summary === undefined) throw new Error('no hay mesa');
+    expect(summary.session.simple).toBe(true);
+    const view = await getSessionView(deps, summary.session.id);
+    if (!view.ok) throw new Error('no hay vista');
+    expect(view.value.transactions).toHaveLength(1);
+    expect(view.value.transactions[0]?.authorizedAt).not.toBeNull();
+    expect(view.value.players).toHaveLength(3);
+
+    click('Sentar a otro jugador');
+    expect(await screen.findByText('Se sentó Jugador 4.')).toBeDefined();
+
+    await clickSoon(/^\d+Jugador 1/);
+    const field = await screen.findByLabelText<HTMLInputElement>('Nombre o apodo');
+    fireEvent.change(field, { target: { value: 'Pacho' } });
+    click('Guardar el nombre');
+    expect(await screen.findByRole('heading', { name: /Pacho/ })).toBeDefined();
+  });
+});

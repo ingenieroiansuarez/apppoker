@@ -129,7 +129,9 @@ function SessionRows({
               <Icon name="table" size={22} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="font-bold text-ivory-50">{SESSION_TYPE_LABEL[session.type]}</span>
+              <span className="font-bold text-ivory-50">
+                {session.simple ? 'Mesa sencilla' : SESSION_TYPE_LABEL[session.type]}
+              </span>
               <br />
               <span className="text-sm text-ink-400">
                 {formatWhen(session.createdAt)} · {playerCount} jugadores
