@@ -163,7 +163,7 @@ function PhotoResult({ photo }: { readonly photo: PhotoCheck }): React.JSX.Eleme
           : '❌ La foto guardada no coincide con la tomada.'}
       </p>
       <p className="break-all font-mono text-xs text-emerald-200">SHA-256: {photo.sha256}</p>
-      <p className="text-xs text-emerald-200">
+      <p className="break-all text-xs text-emerald-200">
         {photo.path} · {Math.round(photo.bytes / 1024)} KB
       </p>
     </div>
