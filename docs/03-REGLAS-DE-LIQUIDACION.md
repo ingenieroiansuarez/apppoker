@@ -126,7 +126,7 @@ Casos de prueba del reloj: avance de nivel exacto al llegar a 0; pausa de 3 minu
 
 ### Reglas formales del reloj (v2)
 
-En el modelo solo APK no hay servidor: la hora es la del celular del banquero. El estado guardado es `niveles`, `estado` (`sin_iniciar`, `corriendo`, `pausado`), `nivel_ancla`, `inicio_ancla` (ms), `pausado_desde` (ms o vacío) y `pausa_acumulada` (ms).
+En el modelo solo APK no hay servidor: la hora es la del celular del banquero. El estado guardado es `niveles`, `estado` (`sin_iniciar`, `corriendo`, `pausado`), `nivel_ancla`, `inicio_ancla` (ms), y `pausado_desde` (ms o vacío). La `pausa_acumulada` deja de hacer falta: al reanudar se re-ancla.
 
 - **Derivar, no escribir.** El nivel actual se **calcula**: desde `nivel_ancla` se resta la duración de cada nivel al tiempo transcurrido hasta que sobre menos que un nivel. Nadie tiene que oprimir nada para que suban las ciegas, y no se acumula atraso: el nivel N+1 empieza exactamente en `inicio + duración del nivel N + pausas`. Esto reemplaza "el banquero avanza al siguiente nivel".
 - **Re-anclar:** toda acción del banquero (pausar, reanudar, saltar, volver, ajustar) primero fija el nivel derivado como nuevo ancla y después aplica el cambio.

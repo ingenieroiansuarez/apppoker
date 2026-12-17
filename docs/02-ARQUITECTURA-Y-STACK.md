@@ -91,7 +91,7 @@ Montos en **pesos enteros** (`INTEGER`). Fechas en milisegundos UTC (`INTEGER`).
 | `blind_structures` | Plantillas de ciegas | nombre, niveles (JSON) |
 | `sessions` | Cada partida | tipo, valores y fichas de entrada/recompra/add-on, cuota de la casa, % de premios (puntos básicos), periodos de recompra/add-on abiertos, estado (`open`, `settling`, `closed`), huella, fechas |
 | `session_players` | Quién juega | partida, jugador, orden de asiento, fichas finales o puesto, salió (fecha) |
-| `session_clock` | Reloj | niveles (copia), estado, nivel ancla, inicio ancla, pausado desde, pausa acumulada, aviso previo |
+| `session_clock` | Reloj | niveles (copia), estado, nivel ancla, inicio ancla, pausado desde, aviso previo |
 | `transactions` | Entradas, recompras, add-ons | partida, jugador, tipo, monto, fichas, medio, foto (ruta + SHA-256), creado (fecha), confirmado por el jugador (fecha), autorizado, rechazado o anulado (fecha y motivo) |
 | `expenses` | Gastos | partida, descripción, monto, pagado por (jugador o banca), medio, foto opcional |
 | `expense_shares` | Quiénes comparten cada gasto | gasto, jugador |
