@@ -14,10 +14,26 @@ type View =
   | { readonly kind: 'new' }
   | { readonly kind: 'session'; readonly sessionId: string };
 
+/**
+ * La mesa que estaba a la vista. Al cambiar de pestaña y volver, se abre otra vez ahí y no en la lista
+ * (revisión de QA, punto 25). Vive mientras la app esté abierta.
+ */
+let lastSessionId: string | null = null;
+
+/** Para las pruebas: olvidar la última mesa. */
+export function forgetLastSession(): void {
+  lastSessionId = null;
+}
+
 /** Las mesas: las abiertas arriba, para volver rápido a la de esta noche. */
 export function SessionsScreen(): React.JSX.Element {
   const deps = useDeps();
-  const [view, setView] = useState<View>({ kind: 'list' });
+  const [view, setView] = useState<View>(() =>
+    lastSessionId === null ? { kind: 'list' } : { kind: 'session', sessionId: lastSessionId },
+  );
+  useEffect(() => {
+    lastSessionId = view.kind === 'session' ? view.sessionId : null;
+  }, [view]);
   useScreenChange(view);
   useBackHandler(
     BACK_LEVEL.tab,

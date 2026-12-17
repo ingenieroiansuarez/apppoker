@@ -2,12 +2,15 @@ import { formatPesos } from '@poker/core';
 import { useEffect, useState } from 'react';
 import type { AlarmCheck, DeviceServices, PhotoCheck } from '../device';
 import type { CheckResult } from '../self-test';
+import { Button } from '../ui';
 
 export interface DiagnosticsScreenProps {
   /** Corre el autodiagnóstico; se inyecta para poder probar la pantalla sin SQLite. */
   readonly runSelfTest: () => Promise<CheckResult[]>;
   /** La cámara y las alarmas del celular. En la web no hay. */
   readonly device?: DeviceServices | undefined;
+  /** Volver a Ajustes. */
+  readonly onBack?: () => void;
 }
 
 type State =
@@ -18,6 +21,7 @@ type State =
 export function DiagnosticsScreen({
   runSelfTest,
   device,
+  onBack,
 }: DiagnosticsScreenProps): React.JSX.Element {
   const [state, setState] = useState<State>({ kind: 'running' });
 
@@ -38,12 +42,17 @@ export function DiagnosticsScreen({
 
   return (
     <div className="flex flex-col gap-6">
+      {onBack === undefined ? null : (
+        <Button variant="ghost" onClick={onBack}>
+          ← Ajustes
+        </Button>
+      )}
       <p className="text-sm text-ink-300">
-        Revisa que la base, la cámara y las alarmas funcionen en este celular. Ejemplo de monto:{' '}
-        {formatPesos(1_250_000)}
+        Revisa que la base, la cámara y las alarmas funcionen en este celular. Así se ven los
+        montos: {formatPesos(1_250_000)}
       </p>
 
-      <Card id="autodiagnostico" title="Autodiagnóstico">
+      <Card id="autodiagnostico" title="La base de datos">
         <SelfTestBody state={state} />
       </Card>
 
@@ -64,6 +73,7 @@ export function DiagnosticsScreen({
           <OnlyOnPhone />
         ) : (
           <>
+            <ExactAlarms device={device} />
             <p className="mb-3 text-sm text-ink-300">
               Programa tres notificaciones seguidas, la primera en 30 segundos. Apaga la pantalla y
               espera: deben sonar las tres.
@@ -97,6 +107,50 @@ function Card({
       </h2>
       {children}
     </section>
+  );
+}
+
+/**
+ * Desde Android 14 la app no puede poner alarmas exactas hasta que el usuario lo permita. Sin ese
+ * permiso el reloj del torneo puede sonar tarde, así que se pide aquí, con calma, antes de la noche.
+ */
+function ExactAlarms({ device }: { readonly device: DeviceServices }): React.JSX.Element | null {
+  const [allowed, setAllowed] = useState<boolean | 'unknown'>('unknown');
+  useEffect(() => {
+    let alive = true;
+    device.exactAlarmsAllowed().then(
+      (value) => {
+        if (alive) setAllowed(value);
+      },
+      () => {
+        if (alive) setAllowed('unknown');
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [device]);
+  if (allowed === 'unknown') return null;
+  if (allowed) {
+    return (
+      <p className="mb-3 text-sm text-felt-300">✅ Android deja sonar las alarmas a tiempo.</p>
+    );
+  }
+  return (
+    <div className="mb-4 space-y-2">
+      <p className="text-sm text-chip-300">
+        ⚠️ Android todavía no deja a la app poner alarmas exactas: el reloj del torneo puede sonar
+        tarde.
+      </p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          device.allowExactAlarms().then(setAllowed, () => undefined);
+        }}
+      >
+        Permitir alarmas a tiempo
+      </Button>
+    </div>
   );
 }
 

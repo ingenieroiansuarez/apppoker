@@ -88,10 +88,10 @@ Montos en **pesos enteros** (`INTEGER`). Fechas en milisegundos UTC (`INTEGER`).
 |---|---|---|
 | `settings` | Configuración de la banca | nombre de la casa, cuota por defecto, valor de ficha por defecto, cuentas Nequi/Daviplata/banco, hash del PIN del banquero |
 | `players` | Jugadores del grupo | nombre, teléfono, hash y sal del PIN, intentos fallidos, activo |
-| `blind_structures` | Plantillas de ciegas | nombre, niveles (JSON) |
+| `blind_structures` | Plantillas de ciegas (pendiente: por ahora cada mesa trae la propuesta automática) | nombre, niveles (JSON) |
 | `sessions` | Cada partida | tipo, valores y fichas de entrada/recompra/add-on, cuota de la casa, % de premios (puntos básicos), periodos de recompra/add-on abiertos, estado (`open`, `settling`, `closed`), huella, fechas |
 | `session_players` | Quién juega | partida, jugador, orden de asiento, fichas finales o puesto, salió (fecha) |
-| `session_clock` | Reloj | niveles (copia), estado, nivel ancla, inicio ancla, pausado desde, aviso previo |
+| `session_clocks` | Reloj de ciegas, uno por partida (migración 3, DT-018) | niveles (copia, JSON), estado, nivel ancla, inicio ancla, pausado desde, aviso previo (segundos) |
 | `transactions` | Entradas, recompras, add-ons | partida, jugador, tipo, monto, fichas, medio, foto (ruta + SHA-256), creado (fecha), confirmado por el jugador (fecha), autorizado, rechazado o anulado (fecha y motivo) |
 | `expenses` | Gastos | partida, descripción, monto, pagado por (jugador o banca), medio, foto opcional |
 | `expense_shares` | Quiénes comparten cada gasto | gasto, jugador |
@@ -187,7 +187,7 @@ mirar `sessions`) y pasa a los triggers `transactions_proof_insert` y `transacti
 | Riesgo | Mitigación |
 |---|---|
 | Pérdida o daño del celular | Respaldo automático al finalizar cada partida + exportar/importar manual; aviso si hace días que no hay respaldo |
-| La alarma no suena con la pantalla apagada (Android 12+: alarmas exactas, Doze, ahorro de batería) | Se programan **todas** las alarmas restantes al iniciar/reanudar; permiso `USE_EXACT_ALARM` y `POST_NOTIFICATIONS`; la vía principal es pantalla encendida + celular conectado + sonido en la app; prueba temprana en un celular real (H1) |
+| La alarma no suena con la pantalla apagada (Android 12+: alarmas exactas, Doze, ahorro de batería) | Se programan **todas** las alarmas restantes al iniciar/reanudar; permiso `SCHEDULE_EXACT_ALARM` (DT-017) y `POST_NOTIFICATIONS`; la vía principal es pantalla encendida + celular conectado + sonido en la app; prueba temprana en un celular real (H1) |
 | Diferencias entre el SQLite del celular y el de pruebas | Una suite de contrato de `SqlDriver` que corre con sql.js y, desde una pantalla de autodiagnóstico, en el celular; evitar funciones de SQLite muy nuevas |
 | El banquero cambia la hora del celular | Aviso si el reloj del sistema y el monotónico difieren |
 | Actualizar el esquema sin servidor para arreglar datos | Migraciones versionadas con pruebas desde una base de la versión anterior |

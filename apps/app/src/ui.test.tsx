@@ -1,8 +1,15 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { holdTaps, setTapGuardMs, useScreenChange } from './screen-change';
-import { Button, groupThousands, NumberField, parseWholeNumber, wholeNumberProblem } from './ui';
+import {
+  Button,
+  groupThousands,
+  NumberField,
+  parseWholeNumber,
+  Toast,
+  wholeNumberProblem,
+} from './ui';
 
 afterEach(cleanup);
 
@@ -92,5 +99,47 @@ describe('doble toque al cambiar de panel', () => {
     scroller.scrollTop = 452;
     rerender(<Panel name="jugador" />);
     expect(scroller.scrollTop).toBe(0);
+  });
+});
+
+describe('Toast', () => {
+  it('flota, se va solo a los 6 segundos y se puede quitar tocándolo', () => {
+    vi.useFakeTimers();
+    try {
+      let shown = true;
+      const onDone = () => {
+        shown = false;
+      };
+      const { rerender } = render(<Toast text="Listo." onDone={onDone} />);
+      expect(screen.getByRole('status').textContent).toBe('Listo.');
+      act(() => {
+        vi.advanceTimersByTime(6_000);
+      });
+      expect(shown).toBe(false);
+      shown = true;
+      rerender(<Toast text="Otro." onDone={onDone} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Otro.' }));
+      expect(shown).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('foco al cambiar de pantalla', () => {
+  it('el título de la pantalla nueva recibe el foco, no la primera vez', () => {
+    function Panel({ name }: { readonly name: string }): React.JSX.Element {
+      useScreenChange(name);
+      return (
+        <main>
+          <h2>{name}</h2>
+        </main>
+      );
+    }
+    const { rerender } = render(<Panel name="Mesa" />);
+    expect(document.activeElement?.tagName).not.toBe('H2');
+    rerender(<Panel name="Ana" />);
+    expect(document.activeElement?.textContent).toBe('Ana');
+    expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
   });
 });

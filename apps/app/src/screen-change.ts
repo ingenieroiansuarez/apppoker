@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 /**
  * Al cambiar de pantalla o de panel (revisión de QA, puntos 12 y 13):
@@ -26,8 +26,25 @@ export function tapsHeld(now: number = performance.now()): boolean {
 
 /** Llamarlo con lo que identifica la pantalla o el panel que se ve. */
 export function useScreenChange(screen: unknown): void {
+  const first = useRef(true);
   useLayoutEffect(() => {
     (document.scrollingElement ?? document.documentElement).scrollTop = 0;
     holdTaps();
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    focusTitle();
   }, [screen]);
+}
+
+/**
+ * Lleva el foco al título de la pantalla nueva, para que TalkBack la anuncie (revisión de QA, punto 24).
+ * Si no hay título, no mueve nada.
+ */
+export function focusTitle(): void {
+  const title = document.querySelector<HTMLElement>('main h2, main h1');
+  if (title === null) return;
+  if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+  title.focus({ preventScroll: true });
 }

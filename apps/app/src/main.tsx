@@ -8,6 +8,8 @@ import { App, CrashScreen, StartupError } from './App';
 import type { BackupFiles } from './backups';
 import type { ContactPicker } from './contacts';
 import type { DeviceServices } from './device';
+import type { BlindAlarms } from './blind-alarms';
+import type { ScreenAwake } from './keep-awake';
 import { runSelfTest } from './self-test';
 import { createDependencies } from './services';
 import { createWebPhotos, type Photos } from './photos';
@@ -23,6 +25,8 @@ async function start(): Promise<{
   device: DeviceServices | undefined;
   contacts: ContactPicker | null;
   backupFiles: BackupFiles | undefined;
+  screenAwake: ScreenAwake | null;
+  blindAlarms: BlindAlarms | null;
 }> {
   if (Capacitor.isNativePlatform()) {
     const [
@@ -32,6 +36,8 @@ async function start(): Promise<{
       { androidContacts },
       { androidBackupFiles },
       { listenToBackButton },
+      { androidScreenAwake },
+      { androidBlindAlarms },
     ] = await Promise.all([
       import('./native/native-databases'),
       import('./native/android-device'),
@@ -39,6 +45,8 @@ async function start(): Promise<{
       import('./native/android-contacts'),
       import('./native/android-backup-files'),
       import('./native/android-back-button'),
+      import('./native/android-keep-awake'),
+      import('./native/android-blind-alarms'),
     ]);
     await listenToBackButton();
     const deps = await createDependencies(await openMainDatabase());
@@ -56,6 +64,8 @@ async function start(): Promise<{
       device: androidDevice,
       contacts: androidContacts,
       backupFiles: androidBackupFiles,
+      screenAwake: androidScreenAwake,
+      blindAlarms: androidBlindAlarms,
     };
   }
   // En la web la base vive en memoria: sirve para desarrollar y para las pruebas E2E.
@@ -68,6 +78,8 @@ async function start(): Promise<{
     device: undefined,
     contacts: null,
     backupFiles: undefined,
+    screenAwake: null,
+    blindAlarms: null,
   };
 }
 
@@ -76,7 +88,7 @@ if (root === null) throw new Error('Falta el elemento #root en index.html');
 
 const reactRoot = createRoot(root);
 start().then(
-  ({ deps, photos, selfTest, device, contacts, backupFiles }) => {
+  ({ deps, photos, selfTest, device, contacts, backupFiles, screenAwake, blindAlarms }) => {
     reactRoot.render(
       <StrictMode>
         <CrashScreen>
@@ -86,6 +98,8 @@ start().then(
             runSelfTest={selfTest}
             device={device}
             contacts={contacts}
+            screenAwake={screenAwake}
+            blindAlarms={blindAlarms}
             {...(backupFiles === undefined ? {} : { backupFiles })}
             showSplash
           />

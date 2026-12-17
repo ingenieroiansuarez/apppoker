@@ -141,6 +141,42 @@ export function Notice({
   );
 }
 
+/**
+ * Un aviso que flota sobre la barra de abajo y no empuja la pantalla (revisión de QA, punto 12). Se va
+ * solo a los pocos segundos o al tocarlo.
+ */
+export function Toast({
+  text,
+  tone = 'ok',
+  onDone,
+}: {
+  readonly text: string | null;
+  readonly tone?: 'ok' | 'warn';
+  readonly onDone: () => void;
+}): React.JSX.Element | null {
+  useEffect(() => {
+    if (text === null) return undefined;
+    const timer = window.setTimeout(onDone, TOAST_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [text, onDone]);
+  if (text === null) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-28 z-30 mx-auto flex max-w-md justify-center px-4">
+      <button
+        type="button"
+        onClick={onDone}
+        className="pointer-events-auto w-full text-left shadow-[0_12px_30px_-10px_rgb(0_0_0/0.9)]"
+      >
+        <Notice text={text} tone={tone} />
+      </button>
+    </div>
+  );
+}
+
+const TOAST_MS = 6_000;
+
 export function Badge({
   children,
   tone,
@@ -155,7 +191,7 @@ export function Badge({
   } as const;
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-extrabold tracking-wide ${tones[tone]}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[0.6875rem] font-extrabold tracking-wide ${tones[tone]}`}
     >
       {children}
     </span>
@@ -432,7 +468,7 @@ export function StepChips({
               {state === 'done' ? <Icon name="check" size={14} /> : index + 1}
             </span>
             <span
-              className={`text-[11px] font-semibold ${state === 'next' ? 'text-ink-400' : 'text-ivory-300'}`}
+              className={`text-[0.6875rem] font-semibold ${state === 'next' ? 'text-ink-400' : 'text-ivory-300'}`}
             >
               {step}
             </span>

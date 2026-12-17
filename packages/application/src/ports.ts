@@ -7,6 +7,7 @@ import type {
   PinHash,
   Player,
   Session,
+  SessionClock,
   SessionPlayer,
   SessionTransaction,
   Settings,
@@ -95,6 +96,12 @@ export interface DebtPaymentRepository {
   insert(payment: DebtPayment): Promise<void>;
 }
 
+export interface ClockRepository {
+  get(sessionId: string): Promise<SessionClock | null>;
+  /** Crea o reemplaza el reloj de la partida (hay uno por partida). */
+  save(clock: SessionClock): Promise<void>;
+}
+
 export interface AuditRepository {
   append(entry: AuditEntry): Promise<void>;
   list(): Promise<AuditEntry[]>;
@@ -110,6 +117,7 @@ export interface Repositories {
   readonly payouts: PayoutRepository;
   readonly debts: DebtRepository;
   readonly debtPayments: DebtPaymentRepository;
+  readonly clocks: ClockRepository;
   readonly audit: AuditRepository;
 }
 

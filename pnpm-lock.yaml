@@ -41,6 +41,9 @@ importers:
 
   apps/app:
     dependencies:
+      '@capacitor-community/keep-awake':
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.2.0)
       '@capacitor-community/sqlite':
         specifier: 9.0.0
         version: 9.0.0(@capacitor/core@9.2.0)
@@ -234,6 +237,11 @@ packages:
 
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
+
+  '@capacitor-community/keep-awake@9.0.0':
+    resolution: {integrity: sha512-LL9LOj0STC3/cAmiPS2i8/Hk5wxaGbcqTH92yI2y93VAi7aXsihjR9R3fOzIJqrlrmhBdNTowAS8lPPTEnmPqg==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
 
   '@capacitor-community/sqlite@9.0.0':
     resolution: {integrity: sha512-gIcT0tlaj2bXQg+SFUNlcSSdnSAbjfLoDN485ma1VPcMdGvs2KYTaZpQrKTiec1+SLOmM1KCDihKS16a2YALTg==}
@@ -2028,6 +2036,10 @@ snapshots:
     dependencies:
       hashery: 1.5.1
       keyv: 5.6.0
+
+  '@capacitor-community/keep-awake@9.0.0(@capacitor/core@9.2.0)':
+    dependencies:
+      '@capacitor/core': 9.2.0
 
   '@capacitor-community/sqlite@9.0.0(@capacitor/core@9.2.0)':
     dependencies:

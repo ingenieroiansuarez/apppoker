@@ -65,12 +65,35 @@ const prefersReducedMotion = (): boolean =>
 
 /** Cuánto dura la entrada completa. */
 export const SPLASH_MS = 1900;
+/** Después de la primera vez, la entrada es corta: no demora la app (revisión de QA, punto 25). */
+export const SHORT_SPLASH_MS = 700;
 
 /**
  * La animación al abrir: la ficha cae girando sobre el paño, se asienta con un rebote y "acuña" el
  * nombre de la app. Dura menos de 2 s, se salta con un toque y con movimiento reducido es un fundido.
  */
-export function Splash({ onDone }: { readonly onDone: () => void }): React.JSX.Element {
+const SPLASH_SEEN_KEY = 'entrada.vista';
+
+/** ¿Ya se vio la entrada completa en este celular? La marca queda para la próxima vez. */
+export function splashSeenBefore(
+  storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
+): boolean {
+  try {
+    const seen = storage.getItem(SPLASH_SEEN_KEY) === '1';
+    storage.setItem(SPLASH_SEEN_KEY, '1');
+    return seen;
+  } catch {
+    return false;
+  }
+}
+
+export function Splash({
+  onDone,
+  short = false,
+}: {
+  readonly onDone: () => void;
+  readonly short?: boolean;
+}): React.JSX.Element {
   const [leaving, setLeaving] = useState(false);
   // El último onDone, sin reiniciar los tiempos cada vez que la app se vuelve a pintar.
   const done = useRef(onDone);
@@ -79,7 +102,7 @@ export function Splash({ onDone }: { readonly onDone: () => void }): React.JSX.E
   }, [onDone]);
 
   useEffect(() => {
-    const total = prefersReducedMotion() ? 500 : SPLASH_MS;
+    const total = prefersReducedMotion() ? 500 : short ? SHORT_SPLASH_MS : SPLASH_MS;
     const leave = window.setTimeout(() => {
       setLeaving(true);
     }, total - 350);
@@ -90,7 +113,7 @@ export function Splash({ onDone }: { readonly onDone: () => void }): React.JSX.E
       window.clearTimeout(leave);
       window.clearTimeout(finish);
     };
-  }, []);
+  }, [short]);
 
   return (
     <div

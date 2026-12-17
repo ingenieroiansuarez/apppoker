@@ -4,6 +4,7 @@ export * from './errors';
 export * from './model';
 export * from './pin';
 export * from './ports';
+export * from './use-cases/clock';
 export * from './use-cases/closing';
 export * from './use-cases/debts';
 export * from './use-cases/expenses';
