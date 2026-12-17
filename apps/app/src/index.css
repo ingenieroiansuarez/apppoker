@@ -80,6 +80,16 @@
       box-shadow: 0 0 0 6px rgb(224 30 47 / 0);
     }
   }
+  /* Los números del reloj en pausa respiran: se nota de lejos que está quieto. */
+  @keyframes paused {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.4;
+    }
+  }
   @keyframes rise {
     from {
       opacity: 0;
