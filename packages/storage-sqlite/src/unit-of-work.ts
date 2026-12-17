@@ -16,11 +16,19 @@ export class SqliteUnitOfWork implements UnitOfWork {
   }
 
   run<T>(work: (repos: Repositories) => Promise<T>): Promise<T> {
+    return this.exclusive(() => work(this.repos));
+  }
+
+  /**
+   * Trabajo directo sobre la conexión, en la misma fila que los casos de uso y en una transacción. Lo
+   * usan el respaldo y la restauración, que leen y escriben todas las tablas de una vez.
+   */
+  exclusive<T>(work: (driver: SqlDriver) => Promise<T>): Promise<T> {
     const next = this.queue.then(async () => {
       await this.driver.begin();
       let result: T;
       try {
-        result = await work(this.repos);
+        result = await work(this.driver);
       } catch (error) {
         await this.driver.rollback();
         throw error;
