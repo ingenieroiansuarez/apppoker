@@ -190,3 +190,19 @@ anterior.
 | Cambio de pantalla | `useScreenChange` (`src/screen-change.ts`): la pantalla nueva abre arriba y, por 350 ms, `Button` ignora los toques (el segundo toque de un doble toque caería en el botón nuevo). En las pruebas la espera es cero. |
 | Ocupado | `runBusy` (`src/ui.tsx`) deja el botón ocupado mientras corre la acción y siempre lo suelta, aunque falle. "Sentar a otro jugador" queda ocupado mientras sienta, para no sentar a dos. |
 | Campos de números | Una coma o un signo menos no se tragan: el campo deja el valor anterior y lo explica. |
+
+## DT-016 — La mesa más clara (2026-12-17)
+
+La revisión de QA (puntos 20 a 27) mostró que la mesa no decía cuánto había por cada medio, que la
+mesa ovalada se rompía con muchos jugadores o montos grandes, y que la app se apagaba en plena noche.
+
+| Pieza | Decisión |
+|---|---|
+| Cuadre en vivo | La mesa muestra "Cuadre de esta noche" con `reconcileAccounts` de `core`: cuánto entró por cada medio y cuántas fichas hay en juego. |
+| Medio de pago | Los medios van directo en la ficha del jugador, y debajo de cada uno sale la cuenta (Nequi, Daviplata o banco) de Ajustes. |
+| Mesa ovalada | El tamaño de los puestos y del pozo se ajusta al número de jugadores y de dígitos; en pantallas bajas (la de afuera del Flip, horizontal) el óvalo es más compacto. |
+| Accesibilidad | Al cambiar de panel el foco va al título (`focusTitle`). Los avisos salen en un `Toast` de 6 s que no empuja la lista. Los textos usan `rem` y crecen con la fuente del sistema. "Rechazar" se ve como peligroso. |
+| Menos toques | Al cambiar de pestaña se vuelve a la mesa abierta. El splash completo sale solo la primera vez (después, 700 ms). |
+| Pantalla encendida | `@capacitor-community/keep-awake` (`src/native/android-keep-awake.ts`) mientras hay una mesa abierta; `src/keep-awake.ts` lo envuelve y en la web no hace nada. |
+| Diagnóstico | Ya no es una pestaña: se abre desde Ajustes con "Revisar el celular" y habla en español normal. |
+
