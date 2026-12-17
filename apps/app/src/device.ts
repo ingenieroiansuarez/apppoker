@@ -23,4 +23,8 @@ export interface DeviceServices {
   takeAndStorePhoto(): Promise<PhotoCheck>;
   /** Pide permisos y programa tres notificaciones seguidas, con sonido. */
   scheduleTestAlarms(): Promise<AlarmCheck>;
+  /** Si Android deja a la app usar alarmas exactas ("Alarmas y recordatorios"). */
+  exactAlarmsAllowed(): Promise<boolean>;
+  /** Abre la pantalla de Android para dar ese permiso y dice cómo quedó. */
+  allowExactAlarms(): Promise<boolean>;
 }

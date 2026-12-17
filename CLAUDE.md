@@ -59,6 +59,7 @@ apps/app                 React + Capacitor: pantallas, alarmas y la cámara. `sr
                          Android), `src/screen-change.ts` (scroll y doble toque) y `src/hand-over-mode.tsx`
                          (sin pestañas con el celular en manos del jugador) van en DT-015.
                          `src/keep-awake.ts` mantiene la pantalla encendida con una mesa abierta (DT-016).
+                         `src/blind-alarms.ts` y `src/screens/clock-screen.tsx` son el reloj de ciegas (DT-018).
                          `android/` es el proyecto nativo (`cap sync` copia la web y los plugins); el código propio
                          en Java está en `android/app/src/main/java/co/cuentaspoker/app/` (canal de alarmas y
                          `ContactPickerPlugin`, DT-013).

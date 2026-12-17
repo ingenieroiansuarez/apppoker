@@ -20,6 +20,8 @@ async function seed(status: 'open' | 'settling' | 'closed' = 'open') {
     INSERT INTO payouts (id, session_id, to_kind, amount) VALUES ('o1', 's1', 'house', 100000);
     INSERT INTO debts (id, player_id, amount, origin_session_id, created_at) VALUES ('d1', 'p1', 5000, 's1', ${NOW});
     INSERT INTO debt_payments (id, debt_id, amount, method, paid_at) VALUES ('dp1', 'd1', 5000, 'cash', ${NOW});
+    INSERT INTO session_clocks (session_id, levels_json, status, anchor_level, anchor_started_at, warning_seconds, updated_at)
+      VALUES ('s1', '[{"smallBlind":100,"bigBlind":200,"ante":0,"minutes":15,"isBreak":false}]', 'idle', 0, 0, 60, ${NOW});
     INSERT INTO audit_log (id, at, actor_kind, action, entity_type, entity_id, before_json, after_json)
       VALUES ('a1', ${NOW}, 'banker', 'x', 'y', 'z', 'null', 'null');
   `);
@@ -44,6 +46,7 @@ describe('nada se borra', () => {
     'players',
     'sessions',
     'session_players',
+    'session_clocks',
     'transactions',
     'expenses',
     'expense_shares',
@@ -195,5 +198,26 @@ describe('restricciones de los datos', () => {
       [PHOTO],
     );
     await db.run("UPDATE transactions SET voided_at = 3, reason = 'Era de otro' WHERE id = 't1'");
+  });
+});
+
+describe('reloj de ciegas', () => {
+  it('con la partida cerrada no cambia', async () => {
+    await seed('closed');
+    await expect(db.run("UPDATE session_clocks SET status = 'running'")).rejects.toThrow(
+      'La partida está cerrada',
+    );
+  });
+
+  it('pausado si y solo si tiene la hora de la pausa', async () => {
+    await seed();
+    await expect(db.run("UPDATE session_clocks SET status = 'paused'")).rejects.toThrow();
+    await db.run("UPDATE session_clocks SET status = 'paused', paused_at = ?", [NOW]);
+  });
+
+  it('el aviso previo y el nivel son enteros no negativos', async () => {
+    await seed();
+    await expect(db.run('UPDATE session_clocks SET warning_seconds = -1')).rejects.toThrow();
+    await expect(db.run('UPDATE session_clocks SET anchor_level = 1.5')).rejects.toThrow();
   });
 });

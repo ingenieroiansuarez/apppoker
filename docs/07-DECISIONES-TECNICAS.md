@@ -206,3 +206,32 @@ mesa ovalada se rompía con muchos jugadores o montos grandes, y que la app se a
 | Pantalla encendida | `@capacitor-community/keep-awake` (`src/native/android-keep-awake.ts`) mientras hay una mesa abierta; `src/keep-awake.ts` lo envuelve y en la web no hace nada. |
 | Diagnóstico | Ya no es una pestaña: se abre desde Ajustes con "Revisar el celular" y habla en español normal. |
 
+## DT-017 — Listo para Google Play (2026-12-17)
+
+La revisión de QA (puntos 28 a 31) mostró lo que Google Play iba a rechazar o a pedir.
+
+| Pieza | Decisión |
+|---|---|
+| Alarmas exactas | Se quita `USE_EXACT_ALARM` (Play lo deja solo a despertadores y calendarios) y queda `SCHEDULE_EXACT_ALARM` en todas las versiones. Desde Android 14 ese permiso viene apagado: "Revisar el celular" dice si falta y abre la pantalla de Android para darlo. Sin él, la alarma suena, pero puede llegar tarde. |
+| `versionCode` | Minutos desde 2026-01-01 UTC, calculado en la CI. Siempre crece, en cualquier rama, y no depende del número de corrida. Es mayor que los números de corrida de antes, así que el APK nuevo actualiza al instalado. |
+| AAB | Con la llave de release, la CI compila también el AAB (`bundleRelease`), que es lo que se sube a Play. |
+| APK de prueba | Es un release firmado con la llave de desarrollo: ya no es depurable y sigue actualizando al instalado (misma llave). |
+| Tamaño | El APK no lleva los sourcemaps ni el wasm de sql.js (`ignoreAssetsPattern`); la web sí. La CI verifica que el APK no sea depurable y que no los lleve. |
+| Privacidad | `docs/PRIVACIDAD.md`. Como el repo es público, su link de GitHub sirve como URL de la política en la ficha de Play. |
+
+Queda para el dueño: la llave de release en los secretos de GitHub, la cuenta de Google Play
+(cuesta plata: se pregunta antes) y el correo de contacto de la ficha.
+
+## DT-018 — Reloj de ciegas en la mesa (2026-12-17)
+
+El dueño pidió adelantar H4 y tenerlo también en la mesa sencilla.
+
+| Pieza | Decisión |
+|---|---|
+| Datos | Tabla `session_clocks` (migración 3): un reloj por partida con el ancla de `docs/03` (estado, nivel ancla, inicio ancla, pausado desde), la copia de los niveles en JSON y el aviso previo en segundos. No se borra y con la partida cerrada no cambia (triggers). Va en el respaldo; un respaldo de antes la trae vacía. |
+| Casos de uso | `configureClock` (deja el reloj sin arrancar; si ya corría, vuelve a empezar) y `runClock` (arrancar, pausar, seguir, saltar, volver, ajustar). Ambos exigen la partida abierta y quedan en `audit_log` como `clock.*`. |
+| Propuesta | `generateBlindStructure` de `core` con lo de `docs/06` #8. La ciega grande inicial es 1/100 de las fichas de la entrada (100 ciegas grandes por jugador). Cada fila se puede editar (pequeña, grande, ante, minutos), quitar o agregar, también descansos. |
+| Pantalla | Arriba de la mesa, el reloj en pequeño; al tocarlo, en grande (`screens/clock-screen.tsx`). La pantalla sigue encendida con la mesa abierta (DT-016). Si la hora del sistema salta más de 5 s frente a `performance.now()`, avisa. |
+| Alarmas | `src/blind-alarms.ts` arma los textos con `upcomingAlarms` de `core`; `src/native/android-blind-alarms.ts` cancela las anteriores (ids 7000+) y programa todas las que faltan en cada cambio, con el canal de alarma (DT-010). Pausado o sin arrancar, no queda ninguna. Sin permiso de alarmas exactas se programan inexactas y la pantalla ofrece "Permitir alarmas a tiempo" (DT-017). |
+| Límites | Las alarmas son de un solo reloj a la vez (el último que se tocó). La alarma suena una vez; que repita hasta apagarla queda pendiente (DT-010). Las plantillas guardadas (`blind_structures`) quedan pendientes. |
+

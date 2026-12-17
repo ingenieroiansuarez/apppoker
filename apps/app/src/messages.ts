@@ -73,6 +73,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   playerIds: 'los jugadores',
   photoSha256: 'la foto',
   finalChips: 'las fichas finales',
+  warningSeconds: 'los minutos del aviso (de 0 a 10)',
 };
 
 /** Un mensaje corto y claro para un error del negocio. */
@@ -108,6 +109,14 @@ export function messageFor(error: AppError): string {
     return typeof balance === 'number'
       ? `El pago es mayor que lo que se debe (${formatPesos(Math.abs(balance))}).`
       : MESSAGES.DEBT_PAYMENT_EXCEEDS_BALANCE;
+  }
+  if (error.code === 'INVALID_BLIND_STRUCTURE') {
+    const index = details['index'];
+    if (details['reason'] === 'no_levels') return 'Pon al menos un nivel de juego.';
+    if (typeof index === 'number') {
+      return `Revisa la fila ${String(index + 1)}: la ciega grande no puede ser menor que la pequeña y los minutos deben ser más de 0.`;
+    }
+    return MESSAGES.INVALID_BLIND_STRUCTURE;
   }
   if (error.code === 'CHIPS_EXCEED_IN_PLAY') {
     const max = details['max'];

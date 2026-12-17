@@ -13,18 +13,21 @@ android {
     defaultConfig {
         applicationId "co.cuentaspoker.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        // La CI pone el número de la corrida para que cada APK actualice al anterior.
+        // La CI pone los minutos desde 2026-01-01 (UTC): siempre crece, en cualquier rama y aunque
+        // se renombre el workflow (Google Play rechaza un versionCode que no sea mayor al anterior).
         versionCode Integer.parseInt(System.getenv("APP_VERSION_CODE") ?: "1")
         versionName System.getenv("APP_VERSION_NAME") ?: "0.1.0-local"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
-            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+            // Además: sin sourcemaps (`*.map`) ni el wasm de sql.js (`*.wasm`), que solo usa la web.
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.map:!*.wasm'
         }
     }
     // La llave de firma llega por variables de entorno desde los secretos de GitHub.
-    // Nunca está en el repo. Sin esas variables, el APK de release sale sin firmar.
+    // Nunca está en el repo. Sin esas variables, el release se firma con la llave de desarrollo:
+    // así el APK de prueba tampoco es "debuggable" y sigue actualizando al instalado.
     def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
     signingConfigs {
         if (keystorePath) {
@@ -38,9 +41,7 @@ android {
     }
     buildTypes {
         release {
-            if (keystorePath) {
-                signingConfig signingConfigs.release
-            }
+            signingConfig keystorePath ? signingConfigs.release : signingConfigs.debug
             // Sin minificar en H1: menos riesgo con la reflexión de los plugins.
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
