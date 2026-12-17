@@ -21,6 +21,14 @@ import type {
   UnitOfWork,
 } from '../ports';
 
+declare global {
+  /**
+   * Existe en Node 22 y en el WebView de Android, pero no está en `lib: ES2022`. Se declara aquí para no
+   * traer los tipos de DOM ni de Node a paquetes que no los usan.
+   */
+  function structuredClone<T>(value: T): T;
+}
+
 /**
  * Adaptadores en memoria para probar los casos de uso sin SQLite. `InMemoryUnitOfWork` deshace todo si
  * el trabajo lanza, igual que una transacción real. `storage-sqlite` cumple el mismo contrato.
