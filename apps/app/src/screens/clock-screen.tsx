@@ -23,7 +23,16 @@ import {
 } from '../blind-alarms';
 import { useDeps } from '../deps-context';
 import { messageFor } from '../messages';
-import { Badge, Button, ErrorText, groupThousands, NumberField, runBusy, Section } from '../ui';
+import {
+  BackButton,
+  Badge,
+  Button,
+  ErrorText,
+  groupThousands,
+  NumberField,
+  runBusy,
+  Section,
+} from '../ui';
 
 /**
  * El reloj de ciegas de una mesa (H4, DT-018): se configura con una propuesta automática que se puede
@@ -279,9 +288,7 @@ export function ClockScreen({
 
   return (
     <div className="flex flex-col gap-4">
-      <Button variant="ghost" onClick={onBack}>
-        ← Mesa
-      </Button>
+      <BackButton label="Mesa" onBack={onBack} />
       <h1 className="font-display text-2xl font-bold text-ivory-50" tabIndex={-1}>
         Reloj de ciegas
       </h1>

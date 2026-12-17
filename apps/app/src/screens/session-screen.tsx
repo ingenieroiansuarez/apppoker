@@ -26,8 +26,11 @@ import {
   type PaymentMethod,
   type TransactionKind,
 } from '@poker/core';
+import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '../brand';
+import { haptic } from '../haptics';
+import { ease, spring } from '../motion-tokens';
 import { useContacts } from '../contacts';
 import { BACK_LEVEL, useBackHandler } from '../back-button';
 import { useKeepAwake } from '../keep-awake';
@@ -45,6 +48,7 @@ import {
 } from '../labels';
 import { messageFor } from '../messages';
 import {
+  BackButton,
   Badge,
   Button,
   ChipAvatar,
@@ -99,6 +103,17 @@ export function SessionScreen({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>({ kind: 'table' });
   useScreenChange(panel);
+  // La profundidad del panel que se ve: ir más adentro entra desde la derecha, volver desde la izquierda.
+  const depth = panelDepth(panel);
+  const [slide, setSlide] = useState<{ readonly depth: number; readonly direction: 1 | -1 }>({
+    depth,
+    direction: 1,
+  });
+  if (slide.depth !== depth) setSlide({ depth, direction: depth > slide.depth ? 1 : -1 });
+  // La última compra anotada: sus fichas vuelan del puesto al pozo al volver a la mesa.
+  const [flight, setFlight] = useState<{ readonly playerId: string; readonly id: number } | null>(
+    null,
+  );
   // Atrás: de un formulario del jugador a su ficha; de lo demás, a la mesa. En la mesa lo atiende la
   // lista de mesas. Un movimiento a medias lo atiende su propio flujo.
   useBackHandler(
@@ -184,6 +199,7 @@ export function SessionScreen({
     if (!result.ok) return messageFor(result.error);
     if (simple) {
       // Mesa sencilla: queda autorizada de una vez (docs/03).
+      setFlight({ playerId, id: Date.now() });
       backToTable(
         `${nameOf(playerId)}: ${KIND_LABEL[purchase].toLowerCase()} anotada. Entrégale ${groupThousands(result.value.chips)} fichas.`,
       );
@@ -194,322 +210,334 @@ export function SessionScreen({
     return null;
   };
 
-  switch (panel.kind) {
-    case 'player': {
-      const seat = view.players.find((p) => p.player.id === panel.playerId);
-      if (seat === undefined) throw new Error(`Jugador ${panel.playerId} no está en la mesa`);
-      return (
-        <PlayerPanel
+  const content = ((): React.JSX.Element => {
+    switch (panel.kind) {
+      case 'player': {
+        const seat = view.players.find((p) => p.player.id === panel.playerId);
+        if (seat === undefined) throw new Error(`Jugador ${panel.playerId} no está en la mesa`);
+        return (
+          <PlayerPanel
+            view={view}
+            seat={seat}
+            onRename={async (name, phone) => {
+              const result = await updatePlayer(deps, { playerId: seat.player.id, name, phone });
+              if (!result.ok) return messageFor(result.error);
+              await reload();
+              return null;
+            }}
+            accounts={accounts}
+            onBuy={(purchase, method) => buy(seat.player.id, purchase, method)}
+            onContinue={(transactionId) => {
+              setPanel({ kind: 'flow', transactionId });
+            }}
+            onLeave={() => {
+              setPanel({ kind: 'leave', playerId: seat.player.id });
+            }}
+            onUndoLeave={() => {
+              setPanel({ kind: 'undo-leave', playerId: seat.player.id });
+            }}
+            onBack={() => {
+              backToTable(null);
+            }}
+          />
+        );
+      }
+      case 'flow': {
+        const transaction = view.transactions.find((t) => t.id === panel.transactionId);
+        if (transaction === undefined)
+          throw new Error(`Movimiento ${panel.transactionId} no existe`);
+        return (
+          <TransactionFlow
+            transaction={transaction}
+            playerName={nameOf(transaction.playerId)}
+            onFinished={(message) => {
+              setFlight({ playerId: transaction.playerId, id: Date.now() });
+              backToTable(message);
+            }}
+            onLeave={() => {
+              backToTable(
+                `${nameOf(transaction.playerId)} queda en BLOQUEO hasta resolver su movimiento.`,
+              );
+            }}
+          />
+        );
+      }
+      case 'leave':
+        return (
+          <LeaveForm
+            name={nameOf(panel.playerId)}
+            max={chipsInPlay(
+              view.transactions,
+              view.players.flatMap((p) => (p.seat.leftAt === null ? [] : [p.seat.finalChips ?? 0])),
+            )}
+            buyIn={view.session.buyIn}
+            onConfirm={async (finalChips) => {
+              const result = await recordPlayerLeft(deps, {
+                sessionId,
+                playerId: panel.playerId,
+                finalChips,
+              });
+              if (!result.ok) return messageFor(result.error);
+              backToTable(
+                `${nameOf(panel.playerId)} se fue con ${groupThousands(finalChips)} fichas. Se le paga al cierre.`,
+              );
+              return null;
+            }}
+            onCancel={() => {
+              setPanel({ kind: 'player', playerId: panel.playerId });
+            }}
+          />
+        );
+      case 'undo-leave':
+        return (
+          <ReasonForm
+            title={`Corregir la salida: ${nameOf(panel.playerId)}`}
+            detail="Vuelve a la mesa y anotas otra vez sus fichas. La salida anterior queda en el historial con el motivo."
+            confirmLabel="Corregir la salida"
+            onCancel={() => {
+              setPanel({ kind: 'player', playerId: panel.playerId });
+            }}
+            onConfirm={async (reason) => {
+              const result = await undoPlayerLeft(deps, {
+                sessionId,
+                playerId: panel.playerId,
+                reason,
+              });
+              if (!result.ok) return messageFor(result.error);
+              await reload();
+              setPanel({ kind: 'player', playerId: panel.playerId });
+              return null;
+            }}
+          />
+        );
+      case 'void': {
+        const transaction = view.transactions.find((t) => t.id === panel.transactionId);
+        if (transaction === undefined)
+          throw new Error(`Movimiento ${panel.transactionId} no existe`);
+        return (
+          <ReasonForm
+            title={`Anular: ${nameOf(transaction.playerId)}`}
+            detail={`${describeTransaction(transaction)}. Deja de contar para la plata; queda en el historial con el motivo.`}
+            confirmLabel="Anular el movimiento"
+            onCancel={() => {
+              backToTable(null);
+            }}
+            onConfirm={async (reason) => {
+              const result = await voidTransaction(deps, { transactionId: transaction.id, reason });
+              if (!result.ok) return messageFor(result.error);
+              backToTable('Movimiento anulado.');
+              return null;
+            }}
+          />
+        );
+      }
+      case 'add-player':
+        return (
+          <AddPlayer
+            seated={view.players.map((p) => p.player.id)}
+            onAdd={async (playerId) => {
+              const result = await addPlayerToSession(deps, { sessionId, playerId });
+              if (!result.ok) return messageFor(result.error);
+              await reload();
+              setNotice(null);
+              setPanel({ kind: 'player', playerId });
+              return null;
+            }}
+            onCancel={() => {
+              backToTable(null);
+            }}
+          />
+        );
+      case 'clock':
+        return (
+          <ClockScreen
+            sessionId={sessionId}
+            buyInChips={view.session.buyIn.chips}
+            onBack={() => {
+              backToTable(null);
+            }}
+          />
+        );
+      case 'table':
+        break;
+    }
+
+    const unresolved = view.transactions.filter(isUnresolved);
+    const authorized = view.transactions.filter((t) => transactionStatus(t) === 'authorized');
+
+    return (
+      <div className="flex flex-col gap-4">
+        <BackButton label="Mesas" onBack={onBack} />
+        <PokerTable
           view={view}
-          seat={seat}
-          onRename={async (name, phone) => {
-            const result = await updatePlayer(deps, { playerId: seat.player.id, name, phone });
-            if (!result.ok) return messageFor(result.error);
-            await reload();
-            return null;
-          }}
-          accounts={accounts}
-          onBuy={(purchase, method) => buy(seat.player.id, purchase, method)}
-          onContinue={(transactionId) => {
-            setPanel({ kind: 'flow', transactionId });
-          }}
-          onLeave={() => {
-            setPanel({ kind: 'leave', playerId: seat.player.id });
-          }}
-          onUndoLeave={() => {
-            setPanel({ kind: 'undo-leave', playerId: seat.player.id });
-          }}
-          onBack={() => {
-            backToTable(null);
-          }}
+          flight={flight}
+          onSeat={
+            open
+              ? (playerId) => {
+                  setNotice(null);
+                  setPanel({ kind: 'player', playerId });
+                }
+              : undefined
+          }
         />
-      );
-    }
-    case 'flow': {
-      const transaction = view.transactions.find((t) => t.id === panel.transactionId);
-      if (transaction === undefined) throw new Error(`Movimiento ${panel.transactionId} no existe`);
-      return (
-        <TransactionFlow
-          transaction={transaction}
-          playerName={nameOf(transaction.playerId)}
-          onFinished={backToTable}
-          onLeave={() => {
-            backToTable(
-              `${nameOf(transaction.playerId)} queda en BLOQUEO hasta resolver su movimiento.`,
-            );
-          }}
-        />
-      );
-    }
-    case 'leave':
-      return (
-        <LeaveForm
-          name={nameOf(panel.playerId)}
-          max={chipsInPlay(
-            view.transactions,
-            view.players.flatMap((p) => (p.seat.leftAt === null ? [] : [p.seat.finalChips ?? 0])),
-          )}
-          buyIn={view.session.buyIn}
-          onConfirm={async (finalChips) => {
-            const result = await recordPlayerLeft(deps, {
-              sessionId,
-              playerId: panel.playerId,
-              finalChips,
-            });
-            if (!result.ok) return messageFor(result.error);
-            backToTable(
-              `${nameOf(panel.playerId)} se fue con ${groupThousands(finalChips)} fichas. Se le paga al cierre.`,
-            );
-            return null;
-          }}
-          onCancel={() => {
-            setPanel({ kind: 'player', playerId: panel.playerId });
-          }}
-        />
-      );
-    case 'undo-leave':
-      return (
-        <ReasonForm
-          title={`Corregir la salida: ${nameOf(panel.playerId)}`}
-          detail="Vuelve a la mesa y anotas otra vez sus fichas. La salida anterior queda en el historial con el motivo."
-          confirmLabel="Corregir la salida"
-          onCancel={() => {
-            setPanel({ kind: 'player', playerId: panel.playerId });
-          }}
-          onConfirm={async (reason) => {
-            const result = await undoPlayerLeft(deps, {
-              sessionId,
-              playerId: panel.playerId,
-              reason,
-            });
-            if (!result.ok) return messageFor(result.error);
-            await reload();
-            setPanel({ kind: 'player', playerId: panel.playerId });
-            return null;
-          }}
-        />
-      );
-    case 'void': {
-      const transaction = view.transactions.find((t) => t.id === panel.transactionId);
-      if (transaction === undefined) throw new Error(`Movimiento ${panel.transactionId} no existe`);
-      return (
-        <ReasonForm
-          title={`Anular: ${nameOf(transaction.playerId)}`}
-          detail={`${describeTransaction(transaction)}. Deja de contar para la plata; queda en el historial con el motivo.`}
-          confirmLabel="Anular el movimiento"
-          onCancel={() => {
-            backToTable(null);
-          }}
-          onConfirm={async (reason) => {
-            const result = await voidTransaction(deps, { transactionId: transaction.id, reason });
-            if (!result.ok) return messageFor(result.error);
-            backToTable('Movimiento anulado.');
-            return null;
-          }}
-        />
-      );
-    }
-    case 'add-player':
-      return (
-        <AddPlayer
-          seated={view.players.map((p) => p.player.id)}
-          onAdd={async (playerId) => {
-            const result = await addPlayerToSession(deps, { sessionId, playerId });
-            if (!result.ok) return messageFor(result.error);
-            await reload();
-            setNotice(null);
-            setPanel({ kind: 'player', playerId });
-            return null;
-          }}
-          onCancel={() => {
-            backToTable(null);
-          }}
-        />
-      );
-    case 'clock':
-      return (
-        <ClockScreen
+        <ClockSummary
           sessionId={sessionId}
-          buyInChips={view.session.buyIn.chips}
-          onBack={() => {
-            backToTable(null);
+          open={open}
+          onOpen={() => {
+            setNotice(null);
+            setPanel({ kind: 'clock' });
           }}
         />
-      );
-    case 'table':
-      break;
-  }
+        <Toast
+          text={notice}
+          tone={notice?.includes('BLOQUEO') === true ? 'warn' : 'ok'}
+          onDone={clearNotice}
+        />
 
-  const unresolved = view.transactions.filter(isUnresolved);
-  const authorized = view.transactions.filter((t) => transactionStatus(t) === 'authorized');
+        {unresolved.length === 0 ? null : (
+          <Section
+            title={`Por resolver (${String(unresolved.length)})`}
+            aside={<Badge tone="blocked">BLOQUEO</Badge>}
+          >
+            <ul className="flex flex-col gap-2">
+              {unresolved.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPanel({ kind: 'flow', transactionId: t.id });
+                    }}
+                    className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-chip-500/50 bg-gradient-to-r from-chip-900/80 to-ink-850 px-3 text-left transition-transform active:scale-[0.98]"
+                  >
+                    <ChipAvatar name={nameOf(t.playerId)} size={36} blocked />
+                    <span className="min-w-0 flex-1">
+                      <span className="font-bold text-ivory-50">{nameOf(t.playerId)}</span> ·{' '}
+                      <span className="text-ivory-300">
+                        {KIND_LABEL[t.kind]} {formatPesos(t.amount)}
+                      </span>
+                      <br />
+                      <span className="text-sm font-semibold text-chip-300">
+                        {transactionStep(t)} →
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
 
-  return (
-    <div className="flex flex-col gap-4">
-      <Button variant="ghost" onClick={onBack}>
-        ← Mesas
-      </Button>
-      <PokerTable
-        view={view}
-        onSeat={
-          open
-            ? (playerId) => {
-                setNotice(null);
-                setPanel({ kind: 'player', playerId });
-              }
-            : undefined
-        }
-      />
-      <ClockSummary
-        sessionId={sessionId}
-        open={open}
-        onOpen={() => {
-          setNotice(null);
-          setPanel({ kind: 'clock' });
-        }}
-      />
-      <Toast
-        text={notice}
-        tone={notice?.includes('BLOQUEO') === true ? 'warn' : 'ok'}
-        onDone={clearNotice}
-      />
+        <LiveCount view={view} />
 
-      {unresolved.length === 0 ? null : (
-        <Section
-          title={`Por resolver (${String(unresolved.length)})`}
-          aside={<Badge tone="blocked">BLOQUEO</Badge>}
-        >
+        <Section title={`Jugadores (${String(view.players.length)})`}>
           <ul className="flex flex-col gap-2">
-            {unresolved.map((t) => (
-              <li key={t.id}>
+            {view.players.map((p) => (
+              <li key={p.player.id}>
                 <button
                   type="button"
+                  disabled={!open}
                   onClick={() => {
-                    setPanel({ kind: 'flow', transactionId: t.id });
+                    setNotice(null);
+                    setPanel({ kind: 'player', playerId: p.player.id });
                   }}
-                  className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-chip-500/50 bg-gradient-to-r from-chip-900/80 to-ink-850 px-3 text-left transition-transform active:scale-[0.98]"
+                  className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-white/[0.06] bg-ink-850 px-3 py-2 text-left transition-transform enabled:active:scale-[0.98]"
                 >
-                  <ChipAvatar name={nameOf(t.playerId)} size={36} blocked />
-                  <span className="min-w-0 flex-1">
-                    <span className="font-bold text-ivory-50">{nameOf(t.playerId)}</span> ·{' '}
-                    <span className="text-ivory-300">
-                      {KIND_LABEL[t.kind]} {formatPesos(t.amount)}
+                  <span className="w-4 text-center text-xs font-bold text-ink-400 tabular">
+                    {p.seat.seat}
+                  </span>
+                  <ChipAvatar
+                    name={p.player.name}
+                    size={38}
+                    blocked={p.blocked}
+                    faded={p.seat.leftAt !== null}
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                    <span className="max-w-full truncate font-bold text-ivory-50">
+                      {p.player.name}
+                    </span>
+                    <SeatBadge seat={p} />
+                  </span>
+                  <span className="text-right text-sm">
+                    <span className="font-display font-bold text-ivory-50 tabular">
+                      {formatPesos(p.paidIn)}
                     </span>
                     <br />
-                    <span className="text-sm font-semibold text-chip-300">
-                      {transactionStep(t)} →
-                    </span>
+                    <span className="text-ink-400">{groupThousands(p.chipsBought)} fichas</span>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-        </Section>
-      )}
-
-      <LiveCount view={view} />
-
-      <Section title={`Jugadores (${String(view.players.length)})`}>
-        <ul className="flex flex-col gap-2">
-          {view.players.map((p) => (
-            <li key={p.player.id}>
-              <button
-                type="button"
-                disabled={!open}
+          {open ? (
+            <div className="pt-3">
+              <Button
+                variant="secondary"
+                icon="plus"
                 onClick={() => {
-                  setNotice(null);
-                  setPanel({ kind: 'player', playerId: p.player.id });
-                }}
-                className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-white/[0.06] bg-ink-850 px-3 py-2 text-left transition-transform enabled:active:scale-[0.98]"
-              >
-                <span className="w-4 text-center text-xs font-bold text-ink-400 tabular">
-                  {p.seat.seat}
-                </span>
-                <ChipAvatar
-                  name={p.player.name}
-                  size={38}
-                  blocked={p.blocked}
-                  faded={p.seat.leftAt !== null}
-                />
-                <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                  <span className="max-w-full truncate font-bold text-ivory-50">
-                    {p.player.name}
-                  </span>
-                  <SeatBadge seat={p} />
-                </span>
-                <span className="text-right text-sm">
-                  <span className="font-display font-bold text-ivory-50 tabular">
-                    {formatPesos(p.paidIn)}
-                  </span>
-                  <br />
-                  <span className="text-ink-400">{groupThousands(p.chipsBought)} fichas</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {open ? (
-          <div className="pt-3">
-            <Button
-              variant="secondary"
-              icon="plus"
-              onClick={() => {
-                if (!simple) {
-                  setNotice(null);
-                  setPanel({ kind: 'add-player' });
-                  return;
-                }
-                // Un doble toque no sienta a dos: nada se borra, quedarían para siempre.
-                void runBusy(setSeating, setNotice, async () => {
-                  const result = await addNumberedPlayer(deps, { sessionId });
-                  await reload();
-                  return result.ok
-                    ? `Se sentó ${numberedName(result.value.seat)}.`
-                    : messageFor(result.error);
-                });
-              }}
-              disabled={seating}
-            >
-              Sentar a otro jugador
-            </Button>
-          </div>
-        ) : null}
-      </Section>
-
-      <Section title="Movimientos">
-        {view.transactions.length === 0 ? (
-          <p className="text-sm text-ink-400">
-            Todavía no hay movimientos. Toca un jugador para registrar su entrada.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {timeline(view).map((entry) =>
-              entry.kind === 'transaction' ? (
-                <TransactionRow
-                  key={entry.transaction.id}
-                  transaction={entry.transaction}
-                  name={nameOf(entry.transaction.playerId)}
-                  canVoid={open && authorized.includes(entry.transaction)}
-                  onVoid={() => {
+                  if (!simple) {
                     setNotice(null);
-                    setPanel({ kind: 'void', transactionId: entry.transaction.id });
-                  }}
-                />
-              ) : (
-                <li
-                  key={`left-${entry.seat.player.id}`}
-                  className="rounded-2xl bg-ink-850 px-3 py-2.5 text-sm text-ivory-100"
-                >
-                  {formatTime(entry.at)} · {entry.seat.player.name} se fue con{' '}
-                  {groupThousands(entry.seat.seat.finalChips ?? 0)} fichas
-                  <br />
-                  <span className="text-ink-300">Se le paga al cierre</span>
-                </li>
-              ),
-            )}
-          </ul>
-        )}
-      </Section>
-    </div>
+                    setPanel({ kind: 'add-player' });
+                    return;
+                  }
+                  // Un doble toque no sienta a dos: nada se borra, quedarían para siempre.
+                  void runBusy(setSeating, setNotice, async () => {
+                    const result = await addNumberedPlayer(deps, { sessionId });
+                    await reload();
+                    return result.ok
+                      ? `Se sentó ${numberedName(result.value.seat)}.`
+                      : messageFor(result.error);
+                  });
+                }}
+                disabled={seating}
+              >
+                Sentar a otro jugador
+              </Button>
+            </div>
+          ) : null}
+        </Section>
+
+        <Section title="Movimientos">
+          {view.transactions.length === 0 ? (
+            <p className="text-sm text-ink-400">
+              Todavía no hay movimientos. Toca un jugador para registrar su entrada.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {timeline(view).map((entry) =>
+                entry.kind === 'transaction' ? (
+                  <TransactionRow
+                    key={entry.transaction.id}
+                    transaction={entry.transaction}
+                    name={nameOf(entry.transaction.playerId)}
+                    canVoid={open && authorized.includes(entry.transaction)}
+                    onVoid={() => {
+                      setNotice(null);
+                      setPanel({ kind: 'void', transactionId: entry.transaction.id });
+                    }}
+                  />
+                ) : (
+                  <li
+                    key={`left-${entry.seat.player.id}`}
+                    className="rounded-2xl bg-ink-850 px-3 py-2.5 text-sm text-ivory-100"
+                  >
+                    {formatTime(entry.at)} · {entry.seat.player.name} se fue con{' '}
+                    {groupThousands(entry.seat.seat.finalChips ?? 0)} fichas
+                    <br />
+                    <span className="text-ink-300">Se le paga al cierre</span>
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
+        </Section>
+      </div>
+    );
+  })();
+
+  return (
+    <PanelSlide key={panelKey(panel)} direction={slide.direction}>
+      {content}
+    </PanelSlide>
   );
 }
 
@@ -552,24 +580,32 @@ export function potTextClass(pot: number): string {
 function PokerTable({
   view,
   onSeat,
+  flight,
 }: {
   readonly view: SessionView;
   readonly onSeat: ((playerId: string) => void) | undefined;
+  readonly flight: { readonly playerId: string; readonly id: number } | null;
 }): React.JSX.Element {
   const count = view.players.length;
   const size = seatSize(count);
+  const reduce = useReducedMotion() === true;
+  const flightFrom =
+    flight === null ? -1 : view.players.findIndex((p) => p.player.id === flight.playerId);
   return (
     <section
       aria-label="La mesa"
       className="animate-rise relative mx-auto aspect-[4/5] w-full max-w-sm [@media(max-height:560px)]:aspect-[16/9] [@media(max-height:560px)]:max-w-none"
     >
       {/* El riel negro con un filo rojo, y el paño adentro. */}
-      <div className="absolute inset-[9%] rounded-[50%] bg-gradient-to-b from-ink-700 to-ink-950 p-[3.5%] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.9),inset_0_2px_0_rgb(255_255_255/0.08)] ring-1 ring-chip-600/60">
+      <div className="absolute inset-[9%] rounded-[50%] bg-[radial-gradient(120%_80%_at_50%_0%,#2a2a31,#0a0a0b_70%)] p-[3.5%] shadow-[0_0_0_5px_rgb(10_10_11),0_30px_60px_-20px_rgb(0_0_0/0.9),inset_0_2px_0_rgb(255_255_255/0.08)] ring-2 ring-chip-600/80">
         <div className="felt relative flex h-full w-full flex-col items-center justify-center rounded-[50%] shadow-[inset_0_0_40px_rgb(0_0_0/0.6)]">
-          <div className="pointer-events-none absolute inset-[7%] rounded-[50%] border border-dashed border-ivory-100/15" />
+          <div className="pointer-events-none absolute inset-[7%] rounded-[50%] border border-dashed border-ivory-100/25" />
           <p className="text-xs font-bold tracking-wide text-felt-300">
             {view.session.simple ? 'Mesa sencilla' : SESSION_TYPE_LABEL[view.session.type]} ·{' '}
             {SESSION_STATUS_LABEL[view.session.status]}
+          </p>
+          <p className="mt-1 text-[0.625rem] font-extrabold tracking-[0.2em] text-felt-300/80">
+            POZO
           </p>
           <Money
             as="p"
@@ -602,7 +638,12 @@ function PokerTable({
                 }}
                 className={`flex ${size.showName ? 'w-16' : 'w-9'} flex-col items-center gap-0.5 transition-transform enabled:active:scale-90`}
               >
-                <span className="relative">
+                <motion.span
+                  className="relative"
+                  initial={reduce ? false : { y: -40, scale: 1.3, opacity: 0, rotate: -90 }}
+                  animate={{ y: 0, scale: 1, opacity: 1, rotate: 0 }}
+                  transition={{ ...spring.bouncy, delay: Math.min(index, 10) * 0.03 }}
+                >
                   <ChipAvatar
                     name={p.player.name}
                     size={size.avatar}
@@ -614,8 +655,10 @@ function PokerTable({
                       !
                     </span>
                   ) : null}
-                </span>
-                {size.showName ? (
+                </motion.span>
+                {size.showName &&
+                seatLabel(p.player.name, p.seat.seat, view.session.simple) !==
+                  String(p.seat.seat) ? (
                   <span className="max-w-full truncate rounded-full bg-ink-950/80 px-1.5 text-[0.6875rem] font-bold text-ivory-100">
                     {seatLabel(p.player.name, p.seat.seat, view.session.simple)}
                   </span>
@@ -625,7 +668,35 @@ function PokerTable({
           );
         })}
       </ul>
+      {flightFrom < 0 || reduce || flight === null ? null : (
+        <ChipFlight key={flight.id} from={seatPosition(flightFrom, count)} />
+      )}
     </section>
+  );
+}
+
+/** Cuatro fichas salen del puesto, una tras otra, y caen en el pozo. */
+function ChipFlight({
+  from,
+}: {
+  readonly from: { readonly left: string; readonly top: string };
+}): React.JSX.Element {
+  const colors = ['bg-chip-500', 'bg-ivory-100', 'bg-felt-500', 'bg-chip-500'] as const;
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {colors.map((color, index) => (
+        <motion.span
+          key={index}
+          className={`absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-ink-950/50 ${color} shadow-[0_4px_8px_rgb(0_0_0/0.6)]`}
+          initial={{ left: from.left, top: from.top, scale: 0.6, opacity: 0 }}
+          animate={{ left: '50%', top: '47%', scale: [0.6, 1.1, 0.7], opacity: [0, 1, 1, 0] }}
+          transition={{ duration: 0.6, ease: ease.inout, delay: 0.15 + index * 0.06 }}
+          onAnimationComplete={() => {
+            if (index === colors.length - 1) haptic('land');
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -779,6 +850,7 @@ function PlayerPanel({
 
   return (
     <div className="flex flex-col gap-4">
+      <BackButton label="La mesa" onBack={onBack} />
       <Section title={name}>
         <div className="mb-4 flex items-center gap-3">
           <ChipAvatar name={name} size={56} blocked={pending !== undefined} faded={left} />
@@ -842,9 +914,6 @@ function PlayerPanel({
       {view.session.simple && view.session.status === 'open' ? (
         <RenameForm key={name} name={name} phone={seat.player.phone} onRename={onRename} />
       ) : null}
-      <Button variant="ghost" onClick={onBack}>
-        ← La mesa
-      </Button>
     </div>
   );
 }
@@ -1097,5 +1166,48 @@ function AddPlayer({
         </Button>
       </div>
     </Section>
+  );
+}
+
+/** Qué tan adentro está un panel: la mesa, luego el jugador o el reloj, luego sus formularios. */
+function panelDepth(panel: Panel): number {
+  switch (panel.kind) {
+    case 'table':
+      return 0;
+    case 'player':
+    case 'clock':
+    case 'add-player':
+      return 1;
+    case 'flow':
+    case 'leave':
+    case 'undo-leave':
+    case 'void':
+      return 2;
+  }
+}
+
+function panelKey(panel: Panel): string {
+  return Object.values(panel).join(':');
+}
+
+/**
+ * El panel nuevo entra corto (48 px) desde el lado al que se va: rápido y sin tirones en el WebView. El
+ * anterior se va de una, sin animación de salida, para no tener dos pantallas a la vez.
+ */
+function PanelSlide({
+  direction,
+  children,
+}: {
+  readonly direction: 1 | -1;
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <motion.div
+      initial={{ x: direction * 48, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      transition={spring.panel}
+    >
+      {children}
+    </motion.div>
   );
 }
