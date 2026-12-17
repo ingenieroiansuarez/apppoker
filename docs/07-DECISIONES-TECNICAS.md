@@ -157,3 +157,23 @@ y es una dependencia más que mantener al día con Capacitor.
 
 La app limpia el celular que trae la libreta (solo dígitos y el `+` del indicativo) para el WhatsApp.
 
+## DT-014 — Respaldo y cómo no perder los datos (2026-12-17)
+
+La revisión de QA (`docs/qa/2026-12-17-revision.md`) mostró que todo se perdía si se desinstalaba la app,
+se tocaba "Borrar datos" en Android, se pasaba del APK de prueba al de release o se perdía el celular. Se
+adelanta el respaldo de H2.5:
+
+| Pieza | Decisión |
+|---|---|
+| Formato | JSON con todas las tablas, versión del esquema y huella SHA-256 de las filas (`storage-sqlite/src/backup.ts`). Lleva los PIN como están guardados (PBKDF2 con sal), nunca en claro. |
+| Automático | Al abrir la app, cada 2 minutos y al irse al fondo, **si algo cambió** (cuenta y hora del último `audit_log`). Va a `Documentos/CuentasPoker/respaldo-automatico-<instalación>.json`, una carpeta pública que **sobrevive a la desinstalación**. Lleva el id de la instalación porque Android no deja sobrescribir el archivo de una instalación anterior. Si falla, Ajustes lo dice. |
+| Manual | "Guardar un respaldo ahora" en Ajustes: `respaldo-AAAA-MM-DD-HHmm.json`, para mandarlo por WhatsApp o al computador. En la web es una descarga. |
+| Restaurar | Desde la primera pantalla ("¿Vienes de otro celular?") o en Ajustes, escogiendo el archivo. Solo en una base sin jugadores ni partidas; todo o nada. Después se entra con el PIN de banquero del respaldo. |
+| Android | `hasFragileUserData` (al desinstalar, Android pregunta si conservar los datos) y `manageSpaceActivity` ("Borrar datos" abre una advertencia en vez de borrar). `WRITE_EXTERNAL_STORAGE` solo hasta Android 9 y `requestLegacyExternalStorage` para Android 10. |
+| Llave de prueba | Sigue en la caché de Actions, pero un trabajo semanal (desde `main`) la usa para que GitHub no la bote, y la CI avisa en el pre-release si la llave es nueva (ese APK no actualiza al instalado). La solución de fondo es la llave de release en los secretos, antes de Google Play. |
+| CI | El pre-release `prueba` se publica en un trabajo aparte, de a uno en todo el repo (`concurrency: prueba-release`). |
+
+Riesgo aceptado: el archivo está en una carpeta pública del celular, sin cifrar. Lo puede leer una app con
+permiso de archivos. Los PIN van con PBKDF2, pero un PIN de 4 dígitos se puede adivinar con el archivo en la
+mano. Cifrar el respaldo con una clave aparte queda para la nube (fase 3).
+

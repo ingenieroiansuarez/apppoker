@@ -79,7 +79,9 @@ pasa, la foto se guarda, y las tres notificaciones suenan **con la pantalla apag
       del celular (DT-013); escribirlos a mano sigue igual.
 - [ ] Salida anticipada (fichas al salir; se le paga al cierre).
 - [ ] Cierre: fichas finales, vista previa, liquidación, pagos, cuadre por cuenta, finalizar, huella.
-- [ ] Resumen por WhatsApp (con la huella) y respaldo automático al finalizar; exportar e importar.
+- [ ] Resumen por WhatsApp (con la huella) y respaldo automático al finalizar.
+- [x] **Respaldo adelantado (2026-12-17, DT-014):** automático en Documentos/CuentasPoker cuando algo
+      cambia, manual desde Ajustes y restaurar en un celular nuevo.
 - [ ] `audit_log` en cada caso de uso.
 - [ ] Playwright sobre la build web (driver sql.js): el caso 1 completo.
 
