@@ -1,7 +1,7 @@
 import { getSettings, setBankerPin, type Dependencies } from '@poker/application';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { App } from './App';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App, CrashScreen } from './App';
 import { testDeps, testPhotos } from './testing/test-deps';
 
 afterEach(cleanup);
@@ -161,5 +161,24 @@ describe('si la base no abre', () => {
     };
     render(<App deps={broken} photos={testPhotos()} runSelfTest={pending} />);
     expect((await screen.findByRole('alert')).textContent).toContain('disco lleno');
+  });
+});
+
+describe('si una pantalla falla', () => {
+  it('muestra qué pasó en vez de quedar en negro', () => {
+    const Broken = (): React.JSX.Element => {
+      throw new Error('se dañó algo');
+    };
+    // React anuncia el error en la consola; aquí se espera.
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(
+      <CrashScreen>
+        <Broken />
+      </CrashScreen>,
+    );
+    quiet.mockRestore();
+    expect(screen.getByRole('heading', { name: 'Algo salió mal' })).toBeDefined();
+    expect(screen.getByRole('alert').textContent).toBe('se dañó algo');
+    expect(screen.getByText(/Documentos\/CuentasPoker/)).toBeDefined();
   });
 });
