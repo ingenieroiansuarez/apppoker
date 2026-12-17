@@ -13,6 +13,8 @@ import { ChipMark, Icon, Splash, type IconName } from './brand';
 import { ContactsProvider, type ContactPicker } from './contacts';
 import { DepsProvider, PhotosProvider } from './deps-context';
 import { HandOverModeProvider } from './hand-over-mode';
+import { BACK_LEVEL, useBackHandler } from './back-button';
+import { useScreenChange } from './screen-change';
 import type { DeviceServices } from './device';
 import type { Photos } from './photos';
 import { DiagnosticsScreen } from './screens/diagnostics-screen';
@@ -81,6 +83,19 @@ export function App({
   const [gate, setGate] = useState<Gate>({ kind: 'loading' });
   const [splash, setSplash] = useState(showSplash);
   const [tab, setTab] = useState<TabId>('sessions');
+  useScreenChange(`${gate.kind}:${tab}`);
+  useBackHandler(
+    BACK_LEVEL.app,
+    gate.kind === 'change-pin'
+      ? () => {
+          setGate({ kind: 'open' });
+        }
+      : gate.kind === 'open' && tab !== 'sessions'
+        ? () => {
+            setTab('sessions');
+          }
+        : null,
+  );
   const [handOverHolds, setHandOverHolds] = useState(0);
   const holdHandOver = useCallback(() => {
     setHandOverHolds((count) => count + 1);

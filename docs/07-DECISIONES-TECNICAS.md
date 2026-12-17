@@ -177,3 +177,16 @@ Riesgo aceptado: el archivo está en una carpeta pública del celular, sin cifra
 permiso de archivos. Los PIN van con PBKDF2, pero un PIN de 4 dígitos se puede adivinar con el archivo en la
 mano. Cifrar el respaldo con una clave aparte queda para la nube (fase 3).
 
+
+## DT-015 — Atrás de Android, doble toque y scroll entre pantallas (2026-12-17)
+
+La revisión de QA (puntos 12 a 14) mostró que Atrás cerraba la app, incluso con el jugador en medio del
+PIN, que un doble toque anotaba o sentaba dos veces, y que cada pantalla abría con el scroll de la
+anterior.
+
+| Pieza | Decisión |
+|---|---|
+| Atrás | `@capacitor/app` escucha el botón (`src/native/android-back-button.ts`). Cada pantalla dice qué hace Atrás con `useBackHandler(nivel, acción)` (`src/back-button.ts`); gana el nivel más hondo a la vista: app < pestaña < mesa < movimiento < celular del jugador. Los niveles son explícitos porque React monta los hijos antes que los padres. Si nadie lo atiende, la app se **minimiza**, no se cierra. Con el celular en manos del jugador, Atrás no hace nada. |
+| Cambio de pantalla | `useScreenChange` (`src/screen-change.ts`): la pantalla nueva abre arriba y, por 350 ms, `Button` ignora los toques (el segundo toque de un doble toque caería en el botón nuevo). En las pruebas la espera es cero. |
+| Ocupado | `runBusy` (`src/ui.tsx`) deja el botón ocupado mientras corre la acción y siempre lo suelta, aunque falle. "Sentar a otro jugador" queda ocupado mientras sienta, para no sentar a dos. |
+| Campos de números | Una coma o un signo menos no se tragan: el campo deja el valor anterior y lo explica. |

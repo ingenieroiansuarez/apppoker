@@ -9,7 +9,9 @@ import {
 import { formatPesos } from '@poker/core';
 import { useEffect, useState } from 'react';
 import { useDeps, usePhotos } from '../deps-context';
+import { BACK_LEVEL, useBackHandler } from '../back-button';
 import { useHandOverMode } from '../hand-over-mode';
+import { useScreenChange } from '../screen-change';
 import { KIND_LABEL, METHOD_LABEL } from '../labels';
 import { messageFor } from '../messages';
 import type { PhotoSource } from '../photos';
@@ -55,6 +57,26 @@ export function TransactionFlow({
   const [awaitingBanker, setAwaitingBanker] = useState(false);
   const [pendingBanker, setPendingBanker] = useState(false);
   useHandOverMode(awaitingBanker || pendingBanker);
+  // Atrás con el celular en manos de la banca es "Seguir después"; en manos del jugador no hace nada.
+  useBackHandler(
+    BACK_LEVEL.flow,
+    rejecting
+      ? () => {
+          setRejecting(false);
+        }
+      : onLeave,
+  );
+  useBackHandler(BACK_LEVEL.handOver, awaitingBanker || pendingBanker ? () => undefined : null);
+  useScreenChange(
+    [
+      transaction.photoSha256 !== null,
+      transaction.confirmedAt !== null,
+      rejecting,
+      bankerHasPhone,
+      awaitingBanker,
+      pendingBanker,
+    ].join(),
+  );
 
   const description = describeTransaction(transaction);
 

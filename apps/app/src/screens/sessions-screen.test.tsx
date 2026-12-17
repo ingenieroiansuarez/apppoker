@@ -5,8 +5,9 @@ import {
   setBankerPin,
   type Dependencies,
 } from '@poker/application';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { handleBack } from '../back-button';
 import { ContactsProvider, type ContactPicker } from '../contacts';
 import { DepsProvider, PhotosProvider } from '../deps-context';
 import type { Photos } from '../photos';
@@ -118,6 +119,9 @@ describe('mesa nueva', () => {
     expect(screen.getAllByText('No da fichas enteras.')).toHaveLength(1);
     click('Abrir la mesa');
     expect((await screen.findByRole('alert')).textContent).toContain('La entrada debe dar fichas');
+    // Con ficha de $0 no es que "no dé fichas enteras": falta el valor.
+    fireEvent.change(screen.getByLabelText('Valor de la ficha'), { target: { value: '0' } });
+    expect(screen.getAllByText('Escribe el valor de la ficha (mayor que cero).')).toHaveLength(2);
   });
 
   it('sin recarga, la mesa no la ofrece', async () => {
@@ -177,7 +181,7 @@ describe('movimientos en la mesa', () => {
     expect(await screen.findByText('PIN incorrecto.')).toBeDefined();
     typePin(BANKER_PIN);
     await clickSoon('Seguir después');
-    expect(await screen.findByText(/Beto queda BLOQUEADO/)).toBeDefined();
+    expect(await screen.findByText(/Beto queda en BLOQUEO/)).toBeDefined();
     const row = screen.getByRole('button', { name: /^\d+Beto/ });
     expect(within(row).getByText('BLOQUEADO')).toBeDefined();
   });
@@ -328,6 +332,38 @@ describe('llegadas y salidas', () => {
     expect(await screen.findByRole('button', { name: 'Se va de la mesa' })).toBeDefined();
   });
 
+  it('Atrás vuelve de la ficha a la mesa y a la lista; con el jugador en el PIN no hace nada', async () => {
+    await setup(['Ana', 'Beto']);
+    await openTable(['Ana', 'Beto']);
+    await startPurchase('Ana', 'Nequi');
+    await clickSoon('Tomar foto');
+    await clickSoon('Pasarle el celular a Ana');
+    await screen.findByText('Pásale el celular a Ana');
+    act(() => {
+      expect(handleBack()).toBe(true);
+    });
+    expect(screen.getByText('Pásale el celular a Ana')).toBeDefined();
+
+    click('Soy la banca');
+    typePin(BANKER_PIN);
+    await screen.findByText('Ana: falta su PIN');
+    act(() => {
+      handleBack();
+    });
+    expect(await screen.findByText(/Ana queda en BLOQUEO/)).toBeDefined();
+    await clickSoon(/^\d+Beto/);
+    await screen.findByRole('button', { name: /^Entrada de/ });
+    act(() => {
+      handleBack();
+    });
+    expect(await screen.findByRole('button', { name: '← Mesas' })).toBeDefined();
+    act(() => {
+      handleBack();
+    });
+    expect(await screen.findByRole('button', { name: 'Nueva mesa libre' })).toBeDefined();
+    expect(handleBack()).toBe(false);
+  });
+
   it('no se puede ir con un movimiento sin resolver', async () => {
     await setup(['Ana']);
     await openTable(['Ana']);
@@ -389,8 +425,12 @@ describe('mesa sencilla', () => {
     expect(view.value.transactions[0]?.authorizedAt).not.toBeNull();
     expect(view.value.players).toHaveLength(3);
 
+    // Un doble toque sienta a uno solo.
+    click('Sentar a otro jugador');
     click('Sentar a otro jugador');
     expect(await screen.findByText('Se sentó Jugador 4.')).toBeDefined();
+    const after = await getSessionView(deps, summary.session.id);
+    expect(after.ok && after.value.players).toHaveLength(4);
 
     await clickSoon(/^\d+Jugador 1/);
     const field = await screen.findByLabelText<HTMLInputElement>('Nombre o apodo');

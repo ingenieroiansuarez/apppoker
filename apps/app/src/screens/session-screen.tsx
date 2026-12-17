@@ -26,6 +26,8 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '../brand';
 import { useContacts } from '../contacts';
+import { BACK_LEVEL, useBackHandler } from '../back-button';
+import { tapsHeld, useScreenChange } from '../screen-change';
 import { useDeps } from '../deps-context';
 import {
   formatWhen,
@@ -46,6 +48,7 @@ import {
   Money,
   Notice,
   NumberField,
+  runBusy,
   Section,
   TextField,
 } from '../ui';
@@ -89,7 +92,23 @@ export function SessionScreen({
   const [view, setView] = useState<SessionView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>({ kind: 'table' });
+  useScreenChange(panel);
+  // Atrás: de un formulario del jugador a su ficha; de lo demás, a la mesa. En la mesa lo atiende la
+  // lista de mesas. Un movimiento a medias lo atiende su propio flujo.
+  useBackHandler(
+    BACK_LEVEL.table,
+    panel.kind === 'table'
+      ? null
+      : () => {
+          setPanel(
+            panel.kind === 'method' || panel.kind === 'leave' || panel.kind === 'undo-leave'
+              ? { kind: 'player', playerId: panel.playerId }
+              : { kind: 'table' },
+          );
+        },
+  );
   const [notice, setNotice] = useState<string | null>(null);
+  const [seating, setSeating] = useState(false);
 
   const apply = useCallback((result: Awaited<ReturnType<typeof getSessionView>>) => {
     if (result.ok) setView(result.value);
@@ -205,7 +224,7 @@ export function SessionScreen({
           onFinished={backToTable}
           onLeave={() => {
             backToTable(
-              `${nameOf(transaction.playerId)} queda BLOQUEADO hasta resolver su movimiento.`,
+              `${nameOf(transaction.playerId)} queda en BLOQUEO hasta resolver su movimiento.`,
             );
           }}
         />
@@ -404,15 +423,16 @@ export function SessionScreen({
                   setPanel({ kind: 'add-player' });
                   return;
                 }
-                void addNumberedPlayer(deps, { sessionId }).then(async (result) => {
-                  setNotice(
-                    result.ok
-                      ? `Se sentó ${numberedName(result.value.seat)}.`
-                      : messageFor(result.error),
-                  );
+                // Un doble toque no sienta a dos: nada se borra, quedarían para siempre.
+                void runBusy(setSeating, setNotice, async () => {
+                  const result = await addNumberedPlayer(deps, { sessionId });
                   await reload();
+                  return result.ok
+                    ? `Se sentó ${numberedName(result.value.seat)}.`
+                    : messageFor(result.error);
                 });
               }}
+              disabled={seating}
             >
               Sentar a otro jugador
             </Button>
@@ -707,11 +727,7 @@ function RenameForm({
             setError('Escribe el nombre.');
             return;
           }
-          setBusy(true);
-          void onRename(value.trim(), phoneValue).then((failure) => {
-            setBusy(false);
-            setError(failure);
-          });
+          void runBusy(setBusy, setError, () => onRename(value.trim(), phoneValue));
         }}
       >
         {contacts === null ? null : (
@@ -785,11 +801,8 @@ function MethodPicker({
             type="button"
             disabled={busy}
             onClick={() => {
-              setBusy(true);
-              void onPick(method).then((failure) => {
-                setBusy(false);
-                setError(failure);
-              });
+              if (tapsHeld()) return;
+              void runBusy(setBusy, setError, () => onPick(method));
             }}
             className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-ink-800 to-ink-900 text-lg font-bold text-ivory-50 transition-transform active:scale-95 active:border-felt-500/60 disabled:opacity-50"
           >
