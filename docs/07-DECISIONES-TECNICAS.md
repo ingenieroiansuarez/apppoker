@@ -206,3 +206,19 @@ mesa ovalada se rompía con muchos jugadores o montos grandes, y que la app se a
 | Pantalla encendida | `@capacitor-community/keep-awake` (`src/native/android-keep-awake.ts`) mientras hay una mesa abierta; `src/keep-awake.ts` lo envuelve y en la web no hace nada. |
 | Diagnóstico | Ya no es una pestaña: se abre desde Ajustes con "Revisar el celular" y habla en español normal. |
 
+## DT-017 — Listo para Google Play (2026-12-17)
+
+La revisión de QA (puntos 28 a 31) mostró lo que Google Play iba a rechazar o a pedir.
+
+| Pieza | Decisión |
+|---|---|
+| Alarmas exactas | Se quita `USE_EXACT_ALARM` (Play lo deja solo a despertadores y calendarios) y queda `SCHEDULE_EXACT_ALARM` en todas las versiones. Desde Android 14 ese permiso viene apagado: "Revisar el celular" dice si falta y abre la pantalla de Android para darlo. Sin él, la alarma suena, pero puede llegar tarde. |
+| `versionCode` | Minutos desde 2026-01-01 UTC, calculado en la CI. Siempre crece, en cualquier rama, y no depende del número de corrida. Es mayor que los números de corrida de antes, así que el APK nuevo actualiza al instalado. |
+| AAB | Con la llave de release, la CI compila también el AAB (`bundleRelease`), que es lo que se sube a Play. |
+| APK de prueba | Es un release firmado con la llave de desarrollo: ya no es depurable y sigue actualizando al instalado (misma llave). |
+| Tamaño | El APK no lleva los sourcemaps ni el wasm de sql.js (`ignoreAssetsPattern`); la web sí. La CI verifica que el APK no sea depurable y que no los lleve. |
+| Privacidad | `docs/PRIVACIDAD.md`. Como el repo es público, su link de GitHub sirve como URL de la política en la ficha de Play. |
+
+Queda para el dueño: la llave de release en los secretos de GitHub, la cuenta de Google Play
+(cuesta plata: se pregunta antes) y el correo de contacto de la ficha.
+
