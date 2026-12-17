@@ -68,13 +68,13 @@ async function openApp(): Promise<Dependencies> {
   await screen.findByText('Escribe tu PIN de banquero');
   typePin('2580');
   await screen.findByRole('navigation', { name: 'Secciones' });
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
   return deps;
 }
 
 describe('ajustes', () => {
   it('muestra los valores por defecto: $100.000 de cuota y 10.000 fichas por $100.000', async () => {
     await openApp();
-    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
     const fee = await screen.findByLabelText<HTMLInputElement>('Cuota de la casa por noche');
     expect(fee.value).toBe('100.000');
     expect(screen.getByText('$100.000 son 10.000 fichas.')).toBeDefined();

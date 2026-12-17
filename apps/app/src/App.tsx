@@ -4,6 +4,7 @@ import { DepsProvider } from './deps-context';
 import type { DeviceServices } from './device';
 import { DiagnosticsScreen } from './screens/diagnostics-screen';
 import { PinSetupScreen } from './screens/pin-setup-screen';
+import { PlayersScreen } from './screens/players-screen';
 import { SettingsScreen } from './screens/settings-screen';
 import { UnlockScreen } from './screens/unlock-screen';
 import type { CheckResult } from './self-test';
@@ -17,6 +18,7 @@ export interface AppProps {
 }
 
 const TABS = [
+  { id: 'players', label: 'Jugadores' },
   { id: 'settings', label: 'Ajustes' },
   { id: 'diagnostics', label: 'Diagnóstico' },
 ] as const;
@@ -37,7 +39,7 @@ type Gate =
  */
 export function App({ deps, runSelfTest, device }: AppProps): React.JSX.Element {
   const [gate, setGate] = useState<Gate>({ kind: 'loading' });
-  const [tab, setTab] = useState<TabId>('settings');
+  const [tab, setTab] = useState<TabId>('players');
 
   useEffect(() => {
     let active = true;
@@ -128,6 +130,8 @@ function Body({
       return <UnlockScreen onUnlocked={open} />;
     case 'open':
       switch (tab) {
+        case 'players':
+          return <PlayersScreen />;
         case 'settings':
           return (
             <SettingsScreen
