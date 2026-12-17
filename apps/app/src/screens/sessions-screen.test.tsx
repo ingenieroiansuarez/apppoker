@@ -1,4 +1,10 @@
-import { createPlayer, getSessionView, listSessions, type Dependencies } from '@poker/application';
+import {
+  createPlayer,
+  getSessionView,
+  listSessions,
+  setBankerPin,
+  type Dependencies,
+} from '@poker/application';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ContactsProvider, type ContactPicker } from '../contacts';
@@ -26,6 +32,7 @@ async function setup(
   contacts: ContactPicker | null = null,
 ): Promise<Dependencies> {
   const deps = await testDeps();
+  await setBankerPin(deps, { newPin: BANKER_PIN, currentPin: null });
   for (const [index, name] of names.entries()) {
     const pin = String(index + 1).repeat(4);
     const created = await createPlayer(deps, { name, phone: null, pin });
@@ -49,6 +56,17 @@ async function openTable(seats: readonly string[]): Promise<void> {
   for (const name of seats) await clickSoon(new RegExp(`^\\d* ?${name}$`));
   click('Abrir la mesa');
   await screen.findByRole('button', { name: '← Mesas' });
+}
+
+const BANKER_PIN = '2580';
+
+/** La banca le pasa el celular al jugador, él pone su PIN y la banca lo recupera con el suyo. */
+async function playerConfirms(name: string, pin: string): Promise<void> {
+  await clickSoon(`Pasarle el celular a ${name}`);
+  await screen.findByText(`Pásale el celular a ${name}`);
+  typePin(pin);
+  expect(await screen.findByText('Devuélvele el celular a la banca')).toBeDefined();
+  typePin(BANKER_PIN);
 }
 
 /** De la mesa al botón de compra del jugador, y el método. */
@@ -131,9 +149,9 @@ describe('movimientos en la mesa', () => {
     await startPurchase('Ana', 'Nequi');
     expect(await screen.findByText('Ana: foto del comprobante')).toBeDefined();
     click('Tomar foto');
-    expect(await screen.findByText('Pásale el celular a Ana')).toBeDefined();
+    expect(await screen.findByText('Ana: falta su PIN')).toBeDefined();
     expect(screen.getByText(/Entrada de \$100\.000 por Nequi \(10\.000 fichas\)/)).toBeDefined();
-    typePin('1111');
+    await playerConfirms('Ana', '1111');
     await clickSoon('La plata llegó: autorizar');
     expect((await screen.findByText(/autorizada/)).textContent).toBe(
       'Ana: entrada autorizada. Entrégale 10.000 fichas.',
@@ -149,10 +167,16 @@ describe('movimientos en la mesa', () => {
     await openTable(['Ana', 'Beto']);
     await startPurchase('Beto', 'Efectivo');
     await clickSoon('Tomar foto');
-    await screen.findByText('Pásale el celular a Beto');
+    await clickSoon('Pasarle el celular a Beto');
     typePin('1111');
     expect((await screen.findByText(/PIN incorrecto/)).textContent).toContain('PIN incorrecto');
-    click('Seguir después');
+    // En manos del jugador no hay botones de la banca: para salir, la banca pone su PIN.
+    expect(screen.queryByRole('button', { name: 'Seguir después' })).toBeNull();
+    click('Soy la banca');
+    typePin('1111');
+    expect(await screen.findByText('PIN incorrecto.')).toBeDefined();
+    typePin(BANKER_PIN);
+    await clickSoon('Seguir después');
     expect(await screen.findByText(/Beto queda BLOQUEADO/)).toBeDefined();
     const row = screen.getByRole('button', { name: /^\d+Beto/ });
     expect(within(row).getByText('BLOQUEADO')).toBeDefined();
@@ -189,8 +213,7 @@ describe('movimientos en la mesa', () => {
     await openTable(['Ana']);
     await startPurchase('Ana', 'Efectivo');
     await clickSoon('Tomar foto');
-    await screen.findByText('Pásale el celular a Ana');
-    typePin('1111');
+    await playerConfirms('Ana', '1111');
     await clickSoon('La plata llegó: autorizar');
     await screen.findByText(/Entrégale/);
 
@@ -226,8 +249,7 @@ describe('movimientos en la mesa', () => {
     await openTable(['Ana']);
     await startPurchase('Ana', 'Nequi');
     await clickSoon('Tomar foto');
-    await screen.findByText('Pásale el celular a Ana');
-    typePin('1111');
+    await playerConfirms('Ana', '1111');
     const img = await screen.findByRole<HTMLImageElement>('img', { name: 'Comprobante' });
     expect(img.src.startsWith('data:image/jpeg;base64,')).toBe(true);
   });
@@ -272,6 +294,38 @@ describe('llegadas y salidas', () => {
     await clickSoon(/^\d+Beto/);
     expect(await screen.findByText(/Se fue con 0 fichas/)).toBeDefined();
     expect(screen.queryByRole('button', { name: /^Entrada de/ })).toBeNull();
+  });
+
+  it('no se va con más fichas de las que hay en juego, y la salida se corrige con motivo', async () => {
+    await setup(['Ana', 'Beto']);
+    await openTable(['Ana', 'Beto']);
+    await startPurchase('Ana', 'Nequi');
+    await clickSoon('Tomar foto');
+    await playerConfirms('Ana', '1111');
+    await clickSoon('La plata llegó: autorizar');
+    await screen.findByText(/Entrégale/);
+
+    await clickSoon(/^\d+Ana/);
+    await clickSoon('Se va de la mesa');
+    expect(screen.getByText(/En juego hay 10\.000 fichas/)).toBeDefined();
+    const field = screen.getByLabelText('Fichas con las que se va');
+    fireEvent.change(field, { target: { value: '12000' } });
+    click('Anotar las fichas');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'No hay tantas fichas en juego: como mucho 10.000.',
+    );
+    fireEvent.change(field, { target: { value: '8000' } });
+    expect(screen.getByText(/Equivalen a \$80\.000/)).toBeDefined();
+    click('Anotar las fichas');
+    await screen.findByText('Ana se fue con 8.000 fichas. Se le paga al cierre.');
+
+    await clickSoon(/^\d+Ana/);
+    await clickSoon('Corregir la salida');
+    fireEvent.change(await screen.findByLabelText('Motivo'), {
+      target: { value: 'Eran 9.000' },
+    });
+    click('Corregir la salida');
+    expect(await screen.findByRole('button', { name: 'Se va de la mesa' })).toBeDefined();
   });
 
   it('no se puede ir con un movimiento sin resolver', async () => {
