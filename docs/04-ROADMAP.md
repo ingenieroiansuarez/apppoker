@@ -25,19 +25,19 @@ flowchart LR
 
 ### H0 — Fundaciones
 
-- [ ] Monorepo pnpm: `apps/app`, `packages/core`, `packages/application`, `packages/storage-sqlite`, `docs`.
-- [ ] Documentos en `docs/`, `CLAUDE.md`, registro de decisiones técnicas (`07`).
-- [ ] TypeScript estricto, ESLint (type-checked), Prettier, Vitest con umbrales de cobertura, Dependabot.
-- [ ] `core`: `Pesos` y formato `$1.250.000`, reparto por residuo mayor, liquidación (mesa libre, torneo,
+- [x] Monorepo pnpm: `apps/app`, `packages/core`, `packages/application`, `packages/storage-sqlite`, `docs`.
+- [x] Documentos en `docs/`, `CLAUDE.md`, registro de decisiones técnicas (`07`).
+- [x] TypeScript estricto, ESLint (type-checked), Prettier, Vitest con umbrales de cobertura, Dependabot.
+- [x] `core`: `Pesos` y formato `$1.250.000`, reparto por residuo mayor, liquidación (mesa libre, torneo,
       gastos, netos, resultado, cuadre), cuadre por cuenta, máquinas de estado de movimientos y
       partidas, reloj de ciegas y generador, JSON canónico y huella. Casos 1–4 de `03`, casos del reloj
       y pruebas de propiedades.
-- [ ] `application`: puertos y casos de uso de mesa libre, con pruebas sobre repositorios en memoria.
-- [ ] `storage-sqlite`: `SqlDriver`, adaptador sql.js, migración 001 (tablas, `CHECK`, triggers),
+- [x] `application`: puertos y casos de uso de mesa libre, con pruebas sobre repositorios en memoria.
+- [x] `storage-sqlite`: `SqlDriver`, adaptador sql.js, migración 001 (tablas, `CHECK`, triggers),
       repositorios; suite de contrato del driver; pruebas de integridad (no se puede borrar ni editar
       una partida cerrada).
-- [ ] `apps/app`: esqueleto Vite + React + Tailwind que compila.
-- [ ] `ci.yml`: install con lockfile congelado, formato, lint, typecheck, pruebas con cobertura, build.
+- [x] `apps/app`: esqueleto Vite + React + Tailwind que compila.
+- [x] `ci.yml`: install con lockfile congelado, formato, lint, typecheck, pruebas con cobertura, build.
 
 **Listo cuando:** CI en verde; casos 1–4 y del reloj pasan; la base de pruebas rechaza borrar o editar una
 partida cerrada.

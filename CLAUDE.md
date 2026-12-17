@@ -78,10 +78,11 @@ ESLint lo impone con `no-restricted-imports` (ver `eslint.config.js`).
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm check          # format:check + lint + typecheck + pruebas con cobertura (lo mismo que corre la CI)
+pnpm check          # format:check + lint + typecheck + pruebas con cobertura + build (lo mismo que la CI)
 pnpm test           # solo las pruebas
-pnpm vitest run packages/core   # un paquete
+pnpm vitest run --project core  # un paquete (core, application, storage-sqlite, app)
 pnpm format         # aplica Prettier
+pnpm dev            # la app en el navegador (http://localhost:5173), con sql.js
 ```
 
 ## Flujo de trabajo
