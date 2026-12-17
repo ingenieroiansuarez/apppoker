@@ -50,8 +50,10 @@ Objetivo: probar lo nativo **antes** de construir pantallas sobre ello.
 - [x] Adaptador `SqlDriver` de Capacitor SQLite; la migración 001 corre en el celular.
 - [x] Pantalla de **autodiagnóstico**: corre la suite de contrato del driver en el celular, toma una foto
       y guarda su SHA-256, programa tres notificaciones seguidas con sonido.
-- [ ] Llave de firma de release creada **una sola vez** y guardada en secretos de GitHub (creada y entregada al dueño; falta que él cargue los 4 secretos) (el dueño guarda
-      una copia). `android.yml` compila y firma el APK y lo deja como artefacto del workflow.
+- [x] Llave de firma de release creada **una sola vez**; el dueño guarda una copia. `android.yml` compila
+      y firma el APK y lo deja como artefacto del workflow. **Diferido por decisión del dueño
+      (2026-12-17):** mientras se construye la app se usa el APK de prueba (llave de desarrollo). Los 4
+      secretos se cargan antes de publicar en Google Play; ese día hay que desinstalar el APK de prueba.
 - [x] Instrucciones de instalación ([`INSTALAR-APK.md`](INSTALAR-APK.md)).
 
 **Listo cuando:** en el celular del banquero (modelo y versión de Android anotados), el autodiagnóstico
@@ -60,8 +62,7 @@ pasa, la foto se guarda, y las tres notificaciones suenan **con la pantalla apag
 > **Cumplido el 2026-12-17** en el Galaxy Z Flip7 (Android 17), con el APK de prueba: 12 de 12, foto
 > verificada y las tres notificaciones sonaron con la pantalla apagada. Hallazgo: sonaban bajito (volumen
 > de notificaciones, sonido corto). Se cambió a un canal con el volumen de **alarma** y un sonido propio
-> de ~6 s (DT-011). Queda pendiente que el dueño cargue los secretos para el APK firmado con la llave
-> definitiva.
+> de ~6 s (DT-011), y el dueño confirmó que quedó bien.
 
 ### H2 — Mesa libre de punta a punta
 
