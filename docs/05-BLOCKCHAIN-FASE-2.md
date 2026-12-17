@@ -1,5 +1,7 @@
 # 05 — Fase 2: sello en blockchain
 
+> **v2.** Con el modelo solo APK, esta fase **requiere la fase 3 (nube)**: la llave de la billetera no puede ir dentro del APK. Lo que deja lista la fase 1 sigue igual: huella SHA-256 sobre JSON canónico versionado, con ids UUIDv7 para que no cambie al migrar (ver `02` y `07`).
+
 ## Objetivo
 
 Que nadie pueda decir que las cuentas se cambiaron después de cerrar la noche. Al finalizar cada partida, su **huella SHA-256** se publica en la red **Base** (L2 de Ethereum). Si alguien modifica un dato en la base después, la huella recalculada ya no coincide con la de la blockchain.

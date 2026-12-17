@@ -1,109 +1,122 @@
-# 04 — Roadmap de trabajo
+# 04 — Roadmap de trabajo (v2: solo APK)
 
-La **fase 1** es la app completa sin blockchain, dividida en 7 hitos. La **fase 2** agrega el sello en blockchain. Cada hito termina con un criterio de aceptación verificable. No se empieza el siguiente sin cumplir el anterior.
+> **v2.** Ajustado al modelo solo APK (ver `02`) y a la revisión adversarial (ver `07`). Cambios
+> principales: no hay Supabase ni Vercel; el APK se prueba en un celular real **antes** de construir las
+> pantallas (H1); el respaldo llega con la mesa libre (H2) y no al final. La versión original está en el
+> historial de git.
+
+Cada hito termina con un criterio de aceptación verificable. No se empieza el siguiente sin cumplir el
+anterior. Cada hito se entrega en una rama con su pull request.
 
 ```mermaid
 flowchart LR
-  H0["H0 Fundaciones"] --> H1["H1 Mesa libre<br/>de punta a punta"]
-  H1 --> H2["H2 APK del banquero"]
-  H1 --> H3["H3 Torneos"]
-  H3 --> H4["H4 Reloj de ciegas<br/>y alarma"]
-  H2 --> H4
-  H4 --> H5["H5 Historial, ranking<br/>y deudas"]
+  H0["H0 Fundaciones"] --> H1["H1 Esqueleto APK<br/>en celular real"]
+  H1 --> H2["H2 Mesa libre<br/>de punta a punta"]
+  H2 --> H3["H3 Torneos"]
+  H2 --> H4["H4 Reloj de ciegas<br/>y alarma"]
+  H3 --> H5["H5 Historial, ranking,<br/>deudas"]
+  H4 --> H5
   H5 --> H6["H6 Piloto en<br/>una noche real"]
-  H6 --> F2["Fase 2<br/>Blockchain"]
+  H6 --> F3["Fase 3<br/>Nube"]
+  F3 --> F2["Fase 2<br/>Blockchain"]
 ```
 
 ## Fase 1
 
 ### H0 — Fundaciones
 
-- [ ] Monorepo con pnpm workspaces: `apps/app`, `packages/core`, `supabase`, `contracts` (vacío), `docs`.
-- [ ] Copiar estos documentos a `docs/` y crear `CLAUDE.md` con las reglas del proyecto.
-- [ ] TypeScript estricto, ESLint, Prettier.
-- [ ] `packages/core`: liquidación, redondeo por residuo mayor, formato de pesos (`$1.250.000`), huella SHA-256 canónica. Pruebas Vitest con los casos 1, 2 y 3 de `03-REGLAS-DE-LIQUIDACION.md`.
-- [ ] Supabase local con la CLI; primera migración con todas las tablas, RLS y `seed.sql`.
-- [ ] GitHub Actions `ci.yml`: instalar, lint, typecheck, pruebas.
-- [ ] Crear el proyecto de Supabase y el de Vercel (**pedir confirmación al dueño antes de crear cuentas o proyectos**).
+- [ ] Monorepo pnpm: `apps/app`, `packages/core`, `packages/application`, `packages/storage-sqlite`, `docs`.
+- [ ] Documentos en `docs/`, `CLAUDE.md`, registro de decisiones técnicas (`07`).
+- [ ] TypeScript estricto, ESLint (type-checked), Prettier, Vitest con umbrales de cobertura, Dependabot.
+- [ ] `core`: `Pesos` y formato `$1.250.000`, reparto por residuo mayor, liquidación (mesa libre, torneo,
+      gastos, netos, resultado, cuadre), cuadre por cuenta, máquinas de estado de movimientos y
+      partidas, reloj de ciegas y generador, JSON canónico y huella. Casos 1–4 de `03`, casos del reloj
+      y pruebas de propiedades.
+- [ ] `application`: puertos y casos de uso de mesa libre, con pruebas sobre repositorios en memoria.
+- [ ] `storage-sqlite`: `SqlDriver`, adaptador sql.js, migración 001 (tablas, `CHECK`, triggers),
+      repositorios; suite de contrato del driver; pruebas de integridad (no se puede borrar ni editar
+      una partida cerrada).
+- [ ] `apps/app`: esqueleto Vite + React + Tailwind que compila.
+- [ ] `ci.yml`: install con lockfile congelado, formato, lint, typecheck, pruebas con cobertura, build.
 
-**Listo cuando:** CI en verde, las pruebas de liquidación pasan, la base local se levanta con datos de prueba.
+**Listo cuando:** CI en verde; casos 1–4 y del reloj pasan; la base de pruebas rechaza borrar o editar una
+partida cerrada.
 
-### H1 — Mesa libre de punta a punta (en el navegador)
+### H1 — Esqueleto APK en un celular real
 
-- [ ] Login del banquero (Supabase Auth). Configuración del grupo: cuota de la casa, nombre de la casa, cuentas Nequi/Daviplata/banco.
-- [ ] Jugadores del grupo: crear, editar, desactivar, link personal + QR, regenerar link.
-- [ ] Crear mesa libre: valor y fichas de la entrada y de la recarga, jugadores de la noche.
-- [ ] Registrar entrada/recarga desde el banquero: jugador, medio, foto (cámara o galería, compresión en el celular).
-- [ ] Página del jugador (por token): ver su mesa, sus movimientos y las cuentas de la banca; **Pedir recarga** con foto; **Confirmar** movimientos.
-- [ ] Autorizar / rechazar con motivo. Estado **BLOQUEADO** visible para banquero y jugador.
-- [ ] Actualización en vivo con Realtime.
-- [ ] Gastos de la noche.
-- [ ] Cierre: fichas finales, vista previa, liquidación oficial (Edge Function), pagos, cuadre por cuenta, finalizar, huella.
-- [ ] `audit_log` de cada acción.
-- [ ] Pruebas Playwright del flujo completo de una noche.
+Objetivo: probar lo nativo **antes** de construir pantallas sobre ello.
 
-**Listo cuando:** se simula una noche completa con 4 jugadores (caso de prueba 1) desde dos navegadores (banquero y jugador) y el cierre cuadra al peso.
+- [ ] Capacitor Android (versión fijada, minSdk/targetSdk definidos), nombre e ícono.
+- [ ] Adaptador `SqlDriver` de Capacitor SQLite; la migración 001 corre en el celular.
+- [ ] Pantalla de **autodiagnóstico**: corre la suite de contrato del driver en el celular, toma una foto
+      y guarda su SHA-256, programa tres notificaciones seguidas con sonido.
+- [ ] Llave de firma de release creada **una sola vez** y guardada en secretos de GitHub (el dueño guarda
+      una copia). `android.yml` compila y firma el APK y lo deja como artefacto del workflow.
+- [ ] Instrucciones de instalación.
 
-### H2 — APK del banquero
+**Listo cuando:** en el celular del banquero (modelo y versión de Android anotados), el autodiagnóstico
+pasa, la foto se guarda, y las tres notificaciones suenan **con la pantalla apagada**.
 
-- [ ] Capacitor en `apps/app`, proyecto Android, ícono y nombre de la app.
-- [ ] Plugin de cámara nativa para los comprobantes.
-- [ ] Workflow `android.yml`: compila el APK en GitHub Actions, lo firma con la llave guardada en secretos y lo publica en GitHub Releases.
-- [ ] Instrucciones de instalación (permitir apps de origen desconocido).
+### H2 — Mesa libre de punta a punta
 
-**Listo cuando:** el APK descargado del Release se instala en un Android real, inicia sesión y registra una recarga con foto de la cámara.
+- [ ] PIN del banquero. Configuración: casa, cuota, valor de ficha, cuentas Nequi/Daviplata/banco.
+- [ ] Jugadores del grupo: crear, editar, desactivar, PIN (crear y reiniciar).
+- [ ] Crear mesa libre: valores, jugadores de la noche (orden de asiento).
+- [ ] Registrar entrada/recarga: jugador, medio, foto (cámara o galería, comprimida).
+- [ ] El jugador confirma con su PIN. Autorizar, rechazar y anular con motivo. **BLOQUEADO** visible.
+- [ ] Gastos con quiénes lo comparten.
+- [ ] Salida anticipada (fichas al salir; se le paga al cierre).
+- [ ] Cierre: fichas finales, vista previa, liquidación, pagos, cuadre por cuenta, finalizar, huella.
+- [ ] Resumen por WhatsApp (con la huella) y respaldo automático al finalizar; exportar e importar.
+- [ ] `audit_log` en cada caso de uso.
+- [ ] Playwright sobre la build web (driver sql.js): el caso 1 completo.
+
+**Listo cuando:** el caso 1 cuadra al peso en Playwright y en el APK instalado; un respaldo restaurado en
+otra instalación da la misma huella.
 
 ### H3 — Torneos
 
-- [ ] Los tres tipos de torneo: sin recompras, con recompras, con recompras y add-on.
-- [ ] Configurar puestos que pagan y % de cada uno (con validación de 100 %).
-- [ ] Cerrar el periodo de recompras y de add-on (el banquero lo cierra cuando quiera).
-- [ ] Registrar eliminaciones y asignar puestos al cierre.
-- [ ] Pruebas con el caso de prueba 2.
+- [ ] Sin recompras, con recompras, con recompras y add-on.
+- [ ] Puestos que pagan y % (puntos básicos, deben sumar 100 %).
+- [ ] Cerrar el periodo de recompras y de add-on.
+- [ ] Eliminaciones y puestos al cierre.
 
-**Listo cuando:** un torneo con recompras y add-on de 6 jugadores se juega y liquida de punta a punta.
+**Listo cuando:** el caso 2 (con compras por jugador) se juega y liquida de punta a punta.
 
 ### H4 — Reloj de ciegas y alarma
 
-- [ ] Plantillas de estructura de ciegas por grupo, con descansos; generador de ciegas propuesto.
-- [ ] Reloj sincronizado con el servidor (`session_clock`), controles: iniciar, pausar, reanudar, saltar, volver, ajustar tiempo.
+- [ ] Plantillas con descansos; generador de ciegas.
+- [ ] Reloj derivado (reglas formales de `03`): iniciar, pausar, reanudar, saltar, volver, ajustar.
 - [ ] Pantalla de reloj grande, siempre encendida.
-- [ ] Alarma con notificaciones locales en el APK (suena con pantalla apagada) y aviso previo configurable.
-- [ ] Reloj en vivo en la página del jugador.
-- [ ] Pruebas del cálculo del reloj (ver `03`).
+- [ ] Todas las alarmas restantes programadas al iniciar/reanudar; aviso previo configurable.
+- [ ] Aviso si cambia la hora del celular.
 
-**Listo cuando:** con la pantalla apagada, el APK suena al cambiar de nivel, y el reloj del jugador coincide con el del banquero.
+**Listo cuando:** en el celular del banquero, con pantalla apagada y en modo normal, suenan tres cambios de
+nivel seguidos y el aviso previo; el resultado con modo silencio queda documentado.
 
 ### H5 — Historial, ranking y deudas
 
-- [ ] Lista de partidas pasadas con su detalle y liquidación (solo lectura).
-- [ ] Ranking por mes, año y total; estadísticas por jugador (noches, ganancia, torneos ganados).
-- [ ] Deudas entre noches: se crean al finalizar, aparecen en la siguiente partida, se marcan pagadas.
-- [ ] Exportar una partida a CSV o PDF.
+- [ ] Partidas pasadas con su detalle (solo lectura) y verificación de la huella.
+- [ ] Ranking por mes, año y total (por fecha de inicio en hora de Colombia); estadísticas por jugador.
+- [ ] Deudas: se crean al finalizar, aparecen en la siguiente partida, se pagan con `debt_payments` y salen
+      en el cuadre de esa noche.
+- [ ] Exportar una partida a CSV.
 
 **Listo cuando:** tras tres partidas de prueba, el ranking y las deudas son correctos.
 
 ### H6 — Piloto en una noche real
 
-- [ ] Workflow `keepalive.yml` para que Supabase gratis no se pause (o decidir plan Pro).
-- [ ] Respaldo de la base antes del piloto.
+- [ ] Respaldo antes del piloto.
 - [ ] Jugar una noche real, anotar problemas y corregirlos.
-- [ ] Revisión de usabilidad: registrar una recarga en pocos toques, botones grandes, modo oscuro.
+- [ ] Usabilidad: recarga en pocos toques, botones grandes, modo oscuro.
 
 **Listo cuando:** una noche real se cierra sin discusiones y sin ajustes manuales.
 
+## Fase 3 — Nube (por definir)
+
+Sincronización con un servidor, link/QR del jugador en su propio celular, reloj en vivo para los
+jugadores, varios banqueros. Reutiliza `core` y `application`.
+
 ## Fase 2 — Blockchain
 
-### H7 — Sello en red de pruebas (Base Sepolia)
-
-- [ ] Contrato `PokerLedger` con Foundry: `anchor(sessionId, hash)` y evento, solo el servidor puede escribir. O, si existe en Base en ese momento, Ethereum Attestation Service.
-- [ ] Billetera del servidor en secretos de Supabase; Edge Function que publica la huella al finalizar.
-- [ ] Botón **Verificar** en cada partida: recalcula la huella y la compara con la de la cadena, con link al explorador.
-
-### H8 — Red principal (Base) y firmas
-
-- [ ] Despliegue en Base mainnet (confirmar costo real antes).
-- [ ] Opcional: cada jugador firma la liquidación desde su link y las firmas entran en la huella.
-- [ ] Sellar también las partidas cerradas antes de la fase 2.
-
-**Listo cuando:** una partida cerrada muestra su transacción en Basescan y el botón Verificar da "coincide".
+Ver `05`. Requiere la fase 3, porque la llave de la billetera no puede ir dentro del APK.
