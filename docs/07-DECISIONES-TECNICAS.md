@@ -1,0 +1,114 @@
+# 07 — Decisiones técnicas (registro)
+
+Cada decisión tiene número, fecha, contexto y consecuencia. Una decisión no se borra: si cambia, se
+agrega una nueva que la reemplaza.
+
+## DT-001 — Modelo solo APK (2026-12-17)
+
+**Contexto.** La arquitectura original (Supabase + Vercel) exigía cuentas, servidor y mantenimiento para
+un grupo de amigos. **Decisión del dueño:** un APK autónomo en el celular del banquero, con SQLite. La
+nube pasa a la fase 3. **Consecuencia:** el jugador confirma con PIN en el celular del banquero; ver la
+tabla de cambios en `01`.
+
+## DT-002 — Fronteras de paquetes (2026-12-17)
+
+`core` (reglas puras) ← `application` (casos de uso + puertos) ← `storage-sqlite` (adaptadores de base)
+← `apps/app` (UI + adaptadores de plataforma). Las flechas van hacia lo que se importa. `core` y
+`application` no conocen SQLite, Capacitor ni React; en la fase 3 se reutilizan en el servidor.
+ESLint prohíbe las importaciones en el sentido contrario.
+
+## DT-003 — Dinero (2026-12-17)
+
+`Pesos` es un `number` entero seguro (`Number.isSafeInteger`) con marca de tipo; se valida en cada
+borde. Los productos intermedios de los repartos usan `BigInt`. Nunca `float` para plata. El formato
+`$1.250.000` lo hace una función propia (no depende del `Intl` del celular). Los porcentajes de premios
+van en puntos básicos (10.000 = 100 %).
+
+## DT-004 — Modelo de errores (2026-12-17)
+
+- **Errores de negocio esperables** (PIN incorrecto, % que no suman 100, autorizar sin foto): el caso de
+  uso devuelve `Result<T, ErrorDeDominio>` con un `codigo` estable; la UI traduce el código a español.
+- **Errores de programación** (invariante roto, como un cuadre que no da): se lanza una excepción. Nunca
+  se atrapa para seguir adelante.
+
+## DT-005 — Tiempo y zona horaria (2026-12-17)
+
+Fechas guardadas como milisegundos UTC. El tiempo entra por el puerto `Clock` (inyectable en pruebas).
+Las agrupaciones por día, mes o año (ranking) usan la **fecha de inicio de la partida en hora de
+Colombia** (`America/Bogota`, UTC−5, sin horario de verano): una noche que cruza la medianoche cuenta
+en el día en que empezó.
+
+## DT-006 — Ids y huella (2026-12-17)
+
+Ids **UUIDv7** generados en el celular, para que la huella no cambie al migrar a la nube. Hash con
+`@noble/hashes` (SHA-256 síncrono, igual en todas las plataformas).
+
+### Formato congelado de la huella, versión 1
+
+```
+huella = hex(SHA-256(UTF-8(canonico(documento))))
+canonico: JSON sin espacios; claves de objetos ordenadas por código UTF-16; arreglos en el orden dado;
+          solo enteros seguros (no decimales, no NaN); sin undefined; fechas como texto ISO 8601 UTC
+          con milisegundos ("2026-12-17T03:04:05.000Z").
+documento = {
+  "v": 1,
+  "session": { id, type, settings…, createdAt, closedAt },
+  "players": [ { id, seat, finalChips|place, leftAt } ]        ordenados por seat
+  "transactions": [ { id, playerId, kind, amount, chips, method, photoSha256, status,
+                      createdAt, confirmedAt, authorizedAt, rejectedAt, voidedAt, reason } ] por createdAt, id
+  "expenses": [ { id, description, amount, paidBy, method, photoSha256, sharedBy: [ids] } ] por createdAt, id
+  "payouts": [ { id, to, amount, method, paidAt } ]             por id
+  "debts": [ { id, playerId, amount } ]                         por id
+}
+```
+
+Cambiar el formato exige `"v": 2` y conservar la función de la versión 1 para verificar partidas viejas.
+Los nombres exactos de los campos quedan definidos en `packages/core/src/ledger` y sus pruebas incluyen
+un **vector fijo** (documento → huella esperada) que no puede cambiar.
+
+## DT-007 — Integridad en SQLite (2026-12-17)
+
+Ver `02`, "Integridad". Se descarta un `audit_log` encadenado con hashes: el dueño del celular podría
+reescribir toda la cadena, así que no aporta evidencia real. La evidencia externa es la huella enviada
+a los jugadores por WhatsApp (y en la fase 2, la blockchain).
+
+## DT-008 — Pruebas (2026-12-17)
+
+- Vitest en todos los paquetes. Umbrales de cobertura en CI: `core` 100 % (líneas, ramas, funciones),
+  `application` y `storage-sqlite` ≥ 90 %. En `apps/app` se prueban hooks y lógica de presentación; los
+  flujos completos se prueban con Playwright.
+- Pruebas de propiedades (fast-check) para el reparto y la liquidación: la suma siempre cuadra.
+- Los casos de `03` son pruebas con nombre propio. Si cambia una regla, primero cambia la prueba.
+- `storage-sqlite` se prueba contra SQLite real (sql.js), con una **suite de contrato** del `SqlDriver`
+  que en H1 corre también en el celular.
+- Cada migración nueva trae una prueba que parte de una base de la versión anterior.
+
+## DT-009 — Herramientas (2026-12-17)
+
+Node 22, pnpm 10 (fijados en `package.json` y `.nvmrc`). TypeScript 6.0: typescript-eslint 8 aún no
+soporta TypeScript 7. ESLint `strictTypeChecked`. Dependabot semanal agrupado.
+
+## DT-010 — Respuesta a la revisión adversarial del plan (2026-12-17)
+
+Un agente revisor atacó el plan. Lo que se adoptó:
+
+| Hallazgo | Decisión |
+|---|---|
+| Las alarmas no suenan tras el primer cambio con pantalla apagada | Programar todas las alarmas restantes; `USE_EXACT_ALARM`, `POST_NOTIFICATIONS`; pantalla encendida + sonido como vía principal; prueba en celular real en H1 |
+| Pérdida de datos (un solo celular, llave de firma) | Llave de release única antes del primer celular real; respaldo automático al finalizar; respaldo en H2 |
+| Triggers vs. deudas pagadas y restaurar | `debt_payments` de solo inserción; restaurar reemplaza el archivo de la base |
+| Requisitos recortados sin decirlo | Tabla de cambios en `01`; se agrega **anular** movimientos autorizados |
+| Gastos de quien ya se fue | Cada gasto guarda quiénes lo comparten; decisión de negocio en `06` #13 |
+| Regla 8 ambigua | Movimiento neto de la noche por cuenta; caso 4 en `03` |
+| Desempates y desbordes | Orden de asiento / mejor puesto; puntos básicos; `BigInt` |
+| Semántica del reloj | Reglas formales en `03` |
+| Casos de uso dentro de storage | Paquete `application` con puertos |
+| Diferencias entre drivers SQLite | Suite de contrato, mutex, `foreign_keys = ON`; sql.js también en web |
+| SHA-256 en `core` "sin dependencias" | `@noble/hashes` |
+| Continuidad de la huella | UUIDv7, `"v": 1`, vector fijo; huella en el resumen de WhatsApp |
+| Construir UI antes de probar lo nativo | Nuevo H1: esqueleto APK en celular real |
+| Caso 2 no prueba el ranking | Compras por jugador en `03` |
+| Otros | `.nvmrc`, modelo de errores, zona horaria, ADRs, Dependabot |
+
+Lo que se ajustó o descartó: `audit_log` encadenado (ver DT-007); la cobertura de `apps/app` no tiene
+umbral numérico (DT-008); se mantiene `exactOptionalPropertyTypes`.

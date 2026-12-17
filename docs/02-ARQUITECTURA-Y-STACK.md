@@ -1,139 +1,178 @@
-# 02 — Arquitectura y tech stack
+# 02 — Arquitectura y tech stack (v2: solo APK)
+
+> **v2.** El dueño aprobó cambiar la arquitectura original (Supabase + Vercel) por un **APK autónomo, sin
+> servidor**. La nube pasa a una **fase 3**. La versión original de este documento está en el historial
+> de git. Los requisitos de `01` que cambian por esto están en `01`, sección "Cambios por el modelo solo
+> APK". Las decisiones técnicas y su porqué están en `07-DECISIONES-TECNICAS.md`.
 
 ## Decisión en una línea
 
-Un monorepo en **TypeScript**: una sola app **React + Vite** que se empaqueta como **APK con Capacitor** para el banquero y se publica en **Vercel** como página web para los jugadores. **Supabase** pone la base de datos, el acceso, las fotos y las actualizaciones en vivo. La lógica de liquidación vive en un paquete compartido con pruebas automáticas.
+Un monorepo en **TypeScript**: una app **React + Vite** empaquetada como **APK con Capacitor** que corre
+solo en el celular del banquero, con **SQLite** local. La lógica de negocio vive en paquetes sin
+dependencias de plataforma, para poder llevarla tal cual a un servidor en la fase 3.
 
 ## Tech stack
 
-| Capa | Elección | Por qué | Alternativa descartada |
-|---|---|---|---|
-| Lenguaje | TypeScript en todo el proyecto | Un solo lenguaje; la liquidación se comparte entre app, servidor y pruebas | — |
-| Repositorio | Monorepo con **pnpm workspaces** | App, lógica, base de datos y contratos juntos | Repos separados |
-| Interfaz | **React + Vite**, **Tailwind**, componentes **shadcn/ui** | Rápido de construir, pensado para celular | Flutter (exige otro lenguaje para la web) |
-| Datos en la app | **TanStack Query**, **React Router**, **react-hook-form + zod** | Caché, rutas y validación sin código de más | — |
-| APK Android | **Capacitor** + plugins `@capacitor/camera`, `@capacitor/local-notifications`, `@capacitor-community/keep-awake` | La misma app web convertida en APK real, con cámara y alarma aunque la pantalla esté apagada | React Native (dos interfaces que mantener) |
-| Página del jugador | La misma app en modo jugador, publicada en **Vercel** | Funciona en iPhone y Android desde link o QR | Netlify |
-| Base de datos | **Supabase Postgres** con Row Level Security | Reglas de acceso dentro de la base; funciones SQL atómicas para autorizar y cerrar | Node + SQLite en Railway |
-| Fotos | **Supabase Storage**, bucket privado, links firmados | Los comprobantes nunca quedan públicos | Cloudflare R2 |
-| En vivo | **Supabase Realtime** | El banquero ve al instante cuando un jugador confirma; el reloj de ciegas se sincroniza | Consultar cada pocos segundos |
-| Acceso | Banquero: **Supabase Auth** (email y contraseña). Jugador: link personal con token | Los jugadores no crean cuenta | PIN por jugador |
-| Lógica de servidor | **Supabase Edge Functions** (Deno) | Endpoints del link de jugador, cierre de mesa, huella SHA-256 | — |
-| QR | librería `qrcode` | Generar el QR del link de cada jugador | — |
-| Pruebas | **Vitest** (cálculos) y **Playwright** (flujos completos) | La liquidación debe cuadrar al peso | — |
-| CI/CD | **GitHub Actions** | Pruebas, compilación del APK firmado, migraciones de la base, ping para que Supabase gratis no se pause | — |
-| Distribución del APK | **GitHub Releases** | Se instala desde un link, sin Play Store | Play Store, más adelante |
-| Blockchain (fase 2) | Red **Base** (L2 de Ethereum), **viem**, **Foundry** | Un sello por partida cuesta centavos | Polygon PoS |
+| Capa | Elección | Por qué |
+|---|---|---|
+| Lenguaje | TypeScript 6.0 (estricto) en todo el proyecto | Un solo lenguaje; typescript-eslint aún no soporta TS 7 |
+| Repositorio | Monorepo con **pnpm workspaces** | Paquetes con fronteras claras y probados por separado |
+| Interfaz | **React + Vite**, **Tailwind** | Rápido de construir, pensado para celular |
+| Formularios y rutas | **React Router**, **react-hook-form + zod** | Validación declarativa sin código de más |
+| APK Android | **Capacitor** + `@capacitor/camera`, `@capacitor/filesystem`, `@capacitor/local-notifications`, `@capacitor/share`, `@capacitor-community/keep-awake` | La misma app web convertida en APK real |
+| Base de datos | **SQLite** en el celular con `@capacitor-community/sqlite` | Transacciones, `CHECK`, triggers y llaves foráneas |
+| Base en web / pruebas | **sql.js** (SQLite compilado a WebAssembly) detrás de la misma interfaz | Desarrollo en el navegador y pruebas en Node con SQLite real |
+| Hash | **@noble/hashes** (SHA-256 síncrono, sin dependencias, auditado) | Igual en el celular, el navegador, Node y, más adelante, el servidor |
+| Ids | **UUIDv7** generados en el celular | Estables al migrar a la nube: la huella no cambia |
+| Pruebas | **Vitest** (+ **fast-check** para propiedades), **Testing Library**, **Playwright** | La liquidación debe cuadrar al peso |
+| CI/CD | **GitHub Actions** | Pruebas, compilación y firma del APK |
+| Distribución | **GitHub Releases** (con permiso del dueño en cada publicación) | Se instala desde un link, sin Play Store |
 
-### Costos
-
-- Arranque en **$0** con planes gratuitos de Supabase y Vercel.
-- Plan gratuito de Supabase: 500 MB de base de datos, 1 GB de archivos, máximo 2 proyectos activos, y **se pausa tras 1 semana sin actividad**. Con fotos comprimidas a ~200 KB alcanza para varios miles de comprobantes. Para evitar la pausa: un workflow de GitHub Actions que consulta la base cada 2-3 días, o pasar al plan Pro (US$25/mes). (Fuente: https://supabase.com/pricing — verificar al crear el proyecto.)
+Costo: **$0**. No hay cuentas ni proyectos en la nube.
 
 ## Arquitectura
 
 ```mermaid
-flowchart LR
-  subgraph Celulares
-    B["APK del banquero<br/>(React + Capacitor)<br/>cámara, alarma de ciegas"]
-    J["Página del jugador<br/>(misma app en Vercel)<br/>link personal o QR"]
+flowchart TB
+  subgraph APK["APK del banquero (un solo celular)"]
+    UI["apps/app<br/>React: pantallas y hooks"]
+    PLAT["Adaptadores de plataforma<br/>cámara, archivos, alarmas, compartir"]
+    APP["packages/application<br/>casos de uso + puertos"]
+    STO["packages/storage-sqlite<br/>esquema, migraciones, repositorios"]
+    CORE["packages/core<br/>reglas puras: plata, liquidación,<br/>reloj, estados, huella"]
+    DB[("SQLite")]
+    FS[("Fotos en almacenamiento<br/>privado de la app")]
   end
-  subgraph Supabase
-    DB[("Postgres + RLS<br/>funciones SQL")]
-    ST[("Storage privado<br/>comprobantes")]
-    RT["Realtime"]
-    EF["Edge Functions<br/>link de jugador, cierre,<br/>huella SHA-256"]
-  end
-  CORE["packages/core<br/>liquidación y reloj<br/>(compartido)"]
-  GH["GitHub Actions<br/>pruebas, APK, migraciones"]
-  BASE["Red Base (fase 2)<br/>contrato PokerLedger"]
-
-  B -- Supabase Auth --> DB
-  B --> ST
-  B <-- en vivo --> RT
-  J -- token del link --> EF
-  EF --> DB
-  EF --> ST
-  J <-- en vivo --> RT
-  RT --- DB
-  CORE -.-> B
-  CORE -.-> EF
-  GH -.-> B
-  GH -.-> DB
-  EF -. fase 2 .-> BASE
+  UI --> APP
+  UI --> PLAT
+  APP --> CORE
+  STO --> APP
+  STO --> DB
+  PLAT --> FS
 ```
 
-- El **banquero** habla directo con Supabase usando su sesión; las reglas RLS y las funciones SQL limitan lo que puede hacer.
-- El **jugador** no tiene cuenta: su link lleva un token, y todas sus acciones pasan por Edge Functions que validan el token y solo le muestran sus datos y su mesa.
-- `packages/core` tiene la liquidación y el cálculo del reloj de ciegas. Lo usan la app (vista previa del cierre) y la Edge Function de cierre (cálculo oficial), así nunca dan resultados distintos.
+Dependencias en **una sola dirección**:
+
+| Paquete | Qué contiene | Puede importar |
+|---|---|---|
+| `packages/core` | Reglas puras y deterministas: `Pesos`, reparto por residuo mayor, liquidación (mesa libre, torneo, gastos, netos, resultado, cuadre), cuadre por cuenta, máquina de estados de movimientos y de partidas, reloj de ciegas, generador de ciegas, JSON canónico y huella SHA-256. Sin `Date.now`, sin aleatoriedad, sin E/S | solo `@noble/hashes` |
+| `packages/application` | Casos de uso (registrar movimiento, confirmar con PIN, autorizar, rechazar, anular, gastos, cerrar, liquidar, pagar, finalizar, deudas, respaldo) y los **puertos** que necesitan: repositorios, `Clock`, `IdGenerator`, `PinHasher`, `PhotoStore`, `UnitOfWork`. Cada caso de uso escribe en `audit_log` | `core` |
+| `packages/storage-sqlite` | Interfaz `SqlDriver`, adaptadores (Capacitor SQLite y sql.js), migraciones versionadas, repositorios que implementan los puertos de `application` | `application`, `core` |
+| `apps/app` | Pantallas, hooks, textos en español, adaptadores de plataforma (cámara, archivos, notificaciones, compartir) | todos los anteriores |
+
+En la fase 3, `core` y `application` se reutilizan en el servidor; solo cambian los adaptadores.
 
 ## Estructura del repositorio
 
 ```
 /
 ├─ apps/
-│  └─ app/                 React + Vite; modo banquero y modo jugador
-│     ├─ android/          proyecto Capacitor (generado)
+│  └─ app/                 React + Vite + Capacitor
+│     ├─ android/          proyecto Android (desde H1)
 │     └─ src/
 ├─ packages/
-│  └─ core/                liquidación, reloj de ciegas, formato de pesos, huella (con pruebas Vitest)
-├─ supabase/
-│  ├─ migrations/          esquema, RLS, funciones SQL
-│  ├─ functions/           Edge Functions
-│  └─ seed.sql             datos de prueba
-├─ contracts/              fase 2 (Foundry)
-├─ docs/                   estos documentos
-├─ .github/workflows/      ci.yml, android.yml, keepalive.yml, db-migrate.yml
-└─ CLAUDE.md               reglas del proyecto para Claude
+│  ├─ core/
+│  ├─ application/
+│  └─ storage-sqlite/
+├─ docs/
+├─ .github/workflows/      ci.yml, android.yml
+└─ CLAUDE.md
 ```
 
 ## Modelo de datos
 
-Montos en **pesos enteros** (`integer`/`bigint`). Fechas en `timestamptz`. Nada se borra.
+Montos en **pesos enteros** (`INTEGER`). Fechas en milisegundos UTC (`INTEGER`). Ids **UUIDv7** (`TEXT`).
+**Nada se borra.**
 
 | Tabla | Qué guarda | Campos clave |
 |---|---|---|
-| `groups` | El grupo de amigos y su configuración | nombre, cuota de la casa por defecto, nombre de la casa, cuenta Nequi, cuenta Daviplata, cuenta banco, dueño (banquero) |
-| `players` | Jugadores del grupo | grupo, nombre, teléfono, token del link (hash), activo |
-| `blind_structures` | Plantillas de ciegas | grupo, nombre, niveles (JSON: ciega pequeña, grande, ante, minutos, es_descanso) |
-| `sessions` | Cada partida | grupo, tipo, valores y fichas de entrada/recompra/add-on, cuota de la casa, % de premios, estado (`open`, `settling`, `closed`), huella SHA-256, fecha de cierre |
-| `session_players` | Quién juega en cada partida | partida, jugador, fichas finales o puesto, salió (fecha) |
-| `session_clock` | Estado del reloj de ciegas | partida, niveles (copia de la plantilla), nivel actual, inicio del nivel, pausado desde, tiempo pausado acumulado |
-| `transactions` | Compras, recargas, add-ons | partida, jugador, tipo, monto, fichas, medio, foto, creado por, confirmado por jugador (fecha), autorizado (fecha), rechazado (fecha y motivo) |
-| `expenses` | Gastos de la noche | partida, descripción, monto, pagado por (jugador o banca), medio, foto |
+| `settings` | Configuración de la banca | nombre de la casa, cuota por defecto, valor de ficha por defecto, cuentas Nequi/Daviplata/banco, hash del PIN del banquero |
+| `players` | Jugadores del grupo | nombre, teléfono, hash y sal del PIN, intentos fallidos, activo |
+| `blind_structures` | Plantillas de ciegas | nombre, niveles (JSON) |
+| `sessions` | Cada partida | tipo, valores y fichas de entrada/recompra/add-on, cuota de la casa, % de premios (puntos básicos), periodos de recompra/add-on abiertos, estado (`open`, `settling`, `closed`), huella, fechas |
+| `session_players` | Quién juega | partida, jugador, orden de asiento, fichas finales o puesto, salió (fecha) |
+| `session_clock` | Reloj | niveles (copia), estado, nivel ancla, inicio ancla, pausado desde, pausa acumulada, aviso previo |
+| `transactions` | Entradas, recompras, add-ons | partida, jugador, tipo, monto, fichas, medio, foto (ruta + SHA-256), creado (fecha), confirmado por el jugador (fecha), autorizado, rechazado o anulado (fecha y motivo) |
+| `expenses` | Gastos | partida, descripción, monto, pagado por (jugador o banca), medio, foto opcional |
+| `expense_shares` | Quiénes comparten cada gasto | gasto, jugador |
 | `payouts` | Pagos del cierre | partida, a quién (jugador o casa), monto (positivo: banca paga; negativo: jugador paga), medio, foto, pagado (fecha) |
-| `debts` | Deudas entre noches | jugador, monto, partida de origen, pagada (fecha y medio) |
-| `audit_log` | Cada acción | quién, qué, cuándo, valor anterior y nuevo |
+| `debts` | Deudas entre noches | jugador, monto (mismo signo que `payouts`), partida de origen |
+| `debt_payments` | Pagos de deudas (solo inserción) | deuda, partida en que se pagó, monto, medio, fecha |
+| `audit_log` | Cada acción (solo inserción) | fecha, actor, acción, entidad, valor anterior y nuevo (JSON) |
+| `schema_migrations` | Versión del esquema | versión, fecha |
+
+### Integridad (dos barreras)
+
+1. **Casos de uso** (`application`): cada uno corre en **una sola transacción**, valida con `core` y
+   escribe su entrada de `audit_log` en la misma transacción. Las transacciones se serializan con un
+   mutex (una sola conexión).
+2. **SQLite**: `PRAGMA foreign_keys = ON`; `CHECK` de montos enteros, signos y estados; **triggers** que
+   impiden `DELETE` en todas las tablas, impiden modificar filas de una partida `closed` y hacen
+   `audit_log` y `debt_payments` de solo inserción. Marcar una deuda como pagada **agrega** un
+   `debt_payment`; no modifica la partida cerrada.
+
+Restaurar un respaldo **reemplaza el archivo de la base completo** (no inserta fila por fila), así que no
+choca con los triggers.
 
 ## Flujo de una compra o recarga
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Pendiente: banquero o jugador la crea
-  Pendiente --> Pendiente: falta foto o confirmación del jugador
-  Pendiente --> ListaParaAutorizar: tiene foto y el jugador confirmó
-  ListaParaAutorizar --> Autorizada: banquero verifica la plata y oprime Autorizar
-  Pendiente --> Rechazada: banquero rechaza con motivo
-  ListaParaAutorizar --> Rechazada: banquero rechaza con motivo
+  [*] --> Pendiente: el banquero la registra
+  Pendiente --> ListaParaAutorizar: tiene foto y el jugador confirmó con su PIN
+  ListaParaAutorizar --> Autorizada: el banquero verifica la plata y oprime Autorizar
+  Pendiente --> Rechazada: motivo
+  ListaParaAutorizar --> Rechazada: motivo
+  Autorizada --> Anulada: motivo (solo antes del cierre)
   Autorizada --> [*]
   Rechazada --> [*]
-  note right of Pendiente: el jugador queda BLOQUEADO mientras tenga un movimiento sin autorizar
+  Anulada --> [*]
 ```
+
+Mientras un jugador tenga un movimiento **Pendiente** o **ListaParaAutorizar**, queda **BLOQUEADO**.
 
 ## Flujo del cierre
 
-1. El banquero oprime **Cerrar mesa**: no se aceptan más movimientos. Si hay movimientos pendientes, debe autorizarlos o rechazarlos primero.
-2. Ingresa fichas finales (mesa libre) o puestos (torneo).
-3. La app muestra la **vista previa de la liquidación** y avisos (por ejemplo, fichas que no cuadran).
-4. Al confirmar, la Edge Function calcula la liquidación oficial con `packages/core` y crea los pagos (`payouts`), incluido el de la casa. Estado `settling`.
-5. El banquero marca cada pago como hecho (medio y foto opcional). Los jugadores que deben plata pagan y el banquero lo marca.
-6. **Finalizar:** los pagos que quedaron sin hacer pasan a `debts`. Se calcula la huella SHA-256 y la partida pasa a `closed`, sin edición posible.
+1. **Cerrar mesa:** no se aceptan más movimientos; los pendientes deben autorizarse o rechazarse antes.
+2. Fichas finales (mesa libre) o puestos (torneo).
+3. **Vista previa** con avisos (fichas que no cuadran, cuota limitada).
+4. **Confirmar:** se calcula la liquidación con `core` y se crean los `payouts`, incluido el de la casa.
+   Estado `settling`.
+5. Se marca cada pago como hecho (medio y foto opcional).
+6. **Finalizar:** los pagos sin hacer pasan a `debts`; se calcula la huella SHA-256; estado `closed`.
+   Se ofrece **compartir el resumen por WhatsApp** (con la huella) y se exporta un **respaldo
+   automático**.
+
+## Huella SHA-256
+
+- JSON canónico **versionado** (`"v": 1`): claves ordenadas, sin espacios, montos enteros, fechas ISO
+  UTC, ids UUIDv7. Incluye la partida, jugadores (por id), movimientos (todos sus estados), gastos y sus
+  repartos, pagos, deudas creadas y el SHA-256 de cada foto (no las fotos).
+- La especificación del formato queda congelada en `07-DECISIONES-TECNICAS.md`; cambiarla exige subir
+  la versión.
+- La huella va en el resumen que reciben los jugadores por WhatsApp: es la evidencia externa hasta la
+  fase 2.
 
 ## Seguridad y privacidad
 
-- Los comprobantes tienen nombres y números de cuenta: **nunca públicos, nunca en blockchain**.
-- **RLS en todas las tablas.** Autorizar, rechazar, cerrar y finalizar son funciones SQL que validan el estado (ej.: no se autoriza sin foto ni sin confirmación).
-- **Token del jugador:** aleatorio de 32 bytes; en la base se guarda solo su hash. El banquero puede regenerarlo.
-- **Fotos:** comprimidas en el celular (~1600 px, JPEG, ~200 KB); bucket privado; se ven con links firmados de pocos minutos.
-- **Llaves** (service role de Supabase, llave de la billetera de la fase 2, llave de firma del APK): solo en secretos de Supabase y de GitHub. Nunca en el APK ni en el repo.
-- Partidas cerradas: inmutables (bloqueado en SQL).
+- **PIN del jugador** (4 dígitos): lo teclea él en el celular del banquero para confirmar. Se guarda
+  con sal y PBKDF2-SHA256. Tras 5 intentos fallidos, espera corta y creciente. El banquero puede
+  reiniciar un PIN; queda en `audit_log` y en el resumen de la noche.
+  Esto evita que el banquero confirme por un jugador sin que se note; no protege contra alguien con
+  control total del celular.
+- **PIN del banquero** para abrir la app.
+- **Fotos**: comprimidas (~1600 px, JPEG, ~200 KB), en el almacenamiento privado de la app, con su
+  SHA-256 en la base.
+- **Llave de firma del APK**: solo en secretos de GitHub, con copia de seguridad del dueño. Se crea una
+  sola vez, antes de instalar en un celular real: cambiarla obliga a desinstalar y **borra los datos**.
+- No hay llaves ni secretos dentro del APK ni en el repo.
+
+## Riesgos conocidos y cómo se mitigan
+
+| Riesgo | Mitigación |
+|---|---|
+| Pérdida o daño del celular | Respaldo automático al finalizar cada partida + exportar/importar manual; aviso si hace días que no hay respaldo |
+| La alarma no suena con la pantalla apagada (Android 12+: alarmas exactas, Doze, ahorro de batería) | Se programan **todas** las alarmas restantes al iniciar/reanudar; permiso `USE_EXACT_ALARM` y `POST_NOTIFICATIONS`; la vía principal es pantalla encendida + celular conectado + sonido en la app; prueba temprana en un celular real (H1) |
+| Diferencias entre el SQLite del celular y el de pruebas | Una suite de contrato de `SqlDriver` que corre con sql.js y, desde una pantalla de autodiagnóstico, en el celular; evitar funciones de SQLite muy nuevas |
+| El banquero cambia la hora del celular | Aviso si el reloj del sistema y el monotónico difieren |
+| Actualizar el esquema sin servidor para arreglar datos | Migraciones versionadas con pruebas desde una base de la versión anterior |

@@ -79,3 +79,23 @@ Por mesa se configura: valor y fichas de la entrada, de la recompra y del add-on
 - Montos en **pesos enteros** en todo el sistema.
 - **Nada se borra**: se rechaza o anula con motivo y queda en el historial.
 - Fase 2: blockchain (ver `05-BLOCKCHAIN-FASE-2.md`). La fase 1 no la incluye, pero deja la huella calculada.
+
+## Cambios por el modelo solo APK (v2)
+
+El dueño aprobó una app **solo APK**, sin servidor (ver `02`). El texto de arriba se conserva como la intención original; donde choque con esta tabla, manda esta tabla.
+
+| Requisito original | Ahora | Vuelve en |
+|---|---|---|
+| Banquero entra con usuario y contraseña | PIN del banquero para abrir la app | — |
+| Jugador entra por link o QR en su celular | El jugador **no usa su celular**: confirma en el celular del banquero con su **PIN de 4 dígitos** | Fase 3 |
+| "Pedir recarga" desde el link del jugador | La pide de palabra; el banquero la registra y el jugador la confirma con su PIN | Fase 3 |
+| Se le muestran al jugador las cuentas de la banca | Se muestran en pantalla del banquero al registrar el movimiento | Fase 3 |
+| El jugador ve sus cuentas | Las ve en el celular del banquero; al cierre recibe un resumen por WhatsApp con la huella | Fase 3 |
+| Los jugadores ven el reloj en vivo | Reloj grande en el celular del banquero, puesto en la mesa | Fase 3 |
+| El reloj corre con la hora del servidor | Corre con la hora del celular del banquero, derivado del estado guardado (ver `03`) | Fase 3 |
+| "Siempre hay internet: la app puede depender del servidor" | La app funciona **sin internet** | — |
+| Actualización en vivo entre banquero y jugador | No aplica: un solo dispositivo | Fase 3 |
+| Suplente que entra con otro usuario (`06` #10) | Se pasa el celular, o se restaura un respaldo en otro celular | Fase 3 |
+| Exportar a CSV o PDF | Solo CSV en la fase 1 | Más adelante |
+| Anular con motivo | Se precisa: un movimiento autorizado mal registrado se **anula** con motivo antes del cierre | — |
+| Sello en blockchain (fase 2) | Pospuesto hasta tener servidor | Después de la fase 3 |
