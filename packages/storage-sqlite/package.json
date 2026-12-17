@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./driver-contract": "./src/testing/driver-contract.ts",
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
