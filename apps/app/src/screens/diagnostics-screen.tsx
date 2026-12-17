@@ -38,7 +38,7 @@ export function DiagnosticsScreen({
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm text-emerald-200">
+      <p className="text-sm text-ink-300">
         Revisa que la base, la cámara y las alarmas funcionen en este celular. Ejemplo de monto:{' '}
         {formatPesos(1_250_000)}
       </p>
@@ -64,7 +64,7 @@ export function DiagnosticsScreen({
           <OnlyOnPhone />
         ) : (
           <>
-            <p className="mb-3 text-sm text-emerald-200">
+            <p className="mb-3 text-sm text-ink-300">
               Programa tres notificaciones seguidas, la primera en 30 segundos. Apaga la pantalla y
               espera: deben sonar las tres.
             </p>
@@ -91,8 +91,8 @@ function Card({
   readonly children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <section aria-labelledby={id} className="rounded-xl bg-emerald-900 p-4">
-      <h2 id={id} className="mb-3 text-lg font-semibold">
+    <section aria-labelledby={id} className="surface p-4">
+      <h2 id={id} className="mb-3 font-display text-lg font-bold text-ivory-50">
         {title}
       </h2>
       {children}
@@ -101,7 +101,7 @@ function Card({
 }
 
 function OnlyOnPhone(): React.JSX.Element {
-  return <p className="text-sm text-emerald-200">Solo en el celular.</p>;
+  return <p className="text-sm text-ink-300">Solo en el celular.</p>;
 }
 
 type ActionState<T> =
@@ -141,13 +141,13 @@ function DeviceAction<T>({
         type="button"
         onClick={start}
         disabled={state.kind === 'working'}
-        className="min-h-12 w-full rounded-lg bg-emerald-500 px-4 font-semibold text-emerald-950 disabled:opacity-60"
+        className="min-h-13 w-full rounded-2xl bg-gradient-to-b from-felt-500 to-felt-700 px-4 font-bold text-ivory-50 transition-transform active:scale-[0.97] disabled:opacity-60"
       >
         {state.kind === 'working' ? 'Un momento…' : label}
       </button>
       {state.kind === 'done' && render(state.value)}
       {state.kind === 'failed' && (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-chip-300">
           {state.message}
         </p>
       )}
@@ -158,13 +158,13 @@ function DeviceAction<T>({
 function PhotoResult({ photo }: { readonly photo: PhotoCheck }): React.JSX.Element {
   return (
     <div className="space-y-1 text-sm">
-      <p className={photo.verified ? 'text-emerald-300' : 'text-red-300'}>
+      <p className={photo.verified ? 'text-felt-300' : 'text-chip-300'}>
         {photo.verified
           ? '✅ Foto guardada y verificada.'
           : '❌ La foto guardada no coincide con la tomada.'}
       </p>
-      <p className="break-all font-mono text-xs text-emerald-200">SHA-256: {photo.sha256}</p>
-      <p className="break-all text-xs text-emerald-200">
+      <p className="break-all font-mono text-xs text-ink-300">SHA-256: {photo.sha256}</p>
+      <p className="break-all text-xs text-ink-300">
         {photo.path} · {Math.round(photo.bytes / 1024)} KB
       </p>
     </div>
@@ -181,11 +181,11 @@ const TIME = new Intl.DateTimeFormat('es-CO', {
 function AlarmResult({ alarms }: { readonly alarms: AlarmCheck }): React.JSX.Element {
   return (
     <div className="space-y-1 text-sm">
-      <p className="text-emerald-300">
+      <p className="text-felt-300">
         ✅ Programadas: {alarms.at.map((when) => TIME.format(when)).join(', ')}.
       </p>
       {alarms.warnings.map((warning) => (
-        <p key={warning} className="text-amber-300">
+        <p key={warning} className="text-chip-300">
           ⚠️ {warning}
         </p>
       ))}
@@ -196,7 +196,7 @@ function AlarmResult({ alarms }: { readonly alarms: AlarmCheck }): React.JSX.Ele
 /** Lo que hay que ajustar en un Samsung para que las alarmas suenen con la pantalla apagada. */
 function SamsungTips(): React.JSX.Element {
   return (
-    <details className="mt-4 text-sm text-emerald-100">
+    <details className="mt-4 text-sm text-ivory-300">
       <summary className="cursor-pointer font-semibold">¿No sonaron? Ajustes del Samsung</summary>
       <ol className="mt-2 list-decimal space-y-1 pl-5">
         <li>
@@ -229,7 +229,7 @@ function SelfTestBody({ state }: { readonly state: State }): React.JSX.Element {
       return <p role="status">Revisando la base de datos…</p>;
     case 'crashed':
       return (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-chip-300">
           No se pudo abrir la base de datos: {state.message}
         </p>
       );
@@ -237,7 +237,7 @@ function SelfTestBody({ state }: { readonly state: State }): React.JSX.Element {
       const failed = state.results.filter((r) => !r.ok).length;
       return (
         <>
-          <p role="status" className={failed === 0 ? 'text-emerald-300' : 'text-red-300'}>
+          <p role="status" className={failed === 0 ? 'text-felt-300' : 'text-chip-300'}>
             {failed === 0
               ? `Todo bien: ${state.results.length} de ${state.results.length} chequeos pasaron.`
               : `Fallaron ${failed} de ${state.results.length} chequeos.`}
@@ -249,7 +249,7 @@ function SelfTestBody({ state }: { readonly state: State }): React.JSX.Element {
                 <span>
                   {result.name}
                   {result.detail !== null && (
-                    <span className="block text-red-300">{result.detail}</span>
+                    <span className="block text-chip-300">{result.detail}</span>
                   )}
                 </span>
               </li>

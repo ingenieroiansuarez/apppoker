@@ -78,10 +78,12 @@ describe('mesa nueva', () => {
     expect(screen.getAllByText('Son 10.000 fichas.')).toHaveLength(2);
     click(/Caro/);
     click(/Ana/);
-    expect(screen.getByRole('button', { name: /Caro/ }).textContent).toBe('1Caro');
-    expect(screen.getByRole('button', { name: /Ana/ }).textContent).toBe('2Ana');
+    // El nombre accesible es el jugador y su puesto (la ficha con las iniciales es decorativa).
+    expect(screen.getByRole('button', { name: 'Caro1', pressed: true })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Ana2', pressed: true })).toBeDefined();
     click(/Caro/);
-    expect(screen.getByRole('button', { name: /Ana/ }).textContent).toBe('1Ana');
+    expect(screen.getByRole('button', { name: 'Ana1', pressed: true })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Caro', pressed: false })).toBeDefined();
   });
 
   it('pide jugadores y montos que den fichas enteras', async () => {

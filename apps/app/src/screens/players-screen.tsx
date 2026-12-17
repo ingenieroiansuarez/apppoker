@@ -10,7 +10,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useDeps } from '../deps-context';
 import { messageFor } from '../messages';
 import { NewPinFlow } from '../new-pin-flow';
-import { Button, ErrorText, Section, TextField } from '../ui';
+import { Button, ChipAvatar, ErrorText, Notice, Section, TextField } from '../ui';
+import { Icon } from '../brand';
 import { HandOver } from './hand-over';
 
 const byName = new Intl.Collator('es-CO', { sensitivity: 'base' });
@@ -59,7 +60,7 @@ export function PlayersScreen(): React.JSX.Element {
 
   if (players === null) {
     return (
-      <p role="status" className="text-emerald-300">
+      <p role="status" className="text-ink-300">
         Cargando…
       </p>
     );
@@ -176,14 +177,6 @@ export function PlayersScreen(): React.JSX.Element {
   }
 }
 
-function Notice({ text }: { readonly text: string | null }): React.JSX.Element | null {
-  return text === null ? null : (
-    <p role="status" className="rounded-xl bg-emerald-800 px-3 py-2 text-sm font-medium">
-      {text}
-    </p>
-  );
-}
-
 function PlayerList({
   players,
   notice,
@@ -200,10 +193,12 @@ function PlayerList({
   return (
     <div className="flex flex-col gap-4">
       <Notice text={notice} />
-      <Button onClick={onNew}>Agregar jugador</Button>
+      <Button variant="brand" icon="plus" onClick={onNew}>
+        Agregar jugador
+      </Button>
       <Section title={`En el grupo (${String(active.length)})`}>
         {active.length === 0 ? (
-          <p className="text-sm text-emerald-300">
+          <p className="text-sm text-ink-400">
             Todavía no hay jugadores. Agrega a los del grupo: cada uno crea su PIN en este celular.
           </p>
         ) : (
@@ -211,8 +206,8 @@ function PlayerList({
         )}
       </Section>
       {inactive.length === 0 ? null : (
-        <details className="rounded-2xl bg-emerald-900/40 p-4">
-          <summary className="min-h-8 cursor-pointer font-semibold">
+        <details className="surface p-4">
+          <summary className="min-h-8 cursor-pointer font-display font-bold text-ivory-300">
             Inactivos ({inactive.length})
           </summary>
           <div className="pt-3">
@@ -232,7 +227,7 @@ function PlayerRows({
   readonly onOpen: (playerId: string) => void;
 }): React.JSX.Element {
   return (
-    <ul className="flex flex-col divide-y divide-emerald-800">
+    <ul className="flex flex-col gap-2">
       {players.map((player) => (
         <li key={player.id}>
           <button
@@ -240,10 +235,14 @@ function PlayerRows({
             onClick={() => {
               onOpen(player.id);
             }}
-            className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left"
+            className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-white/[0.06] bg-ink-850 px-3 py-2 text-left transition-transform active:scale-[0.98]"
           >
-            <span className="font-medium">{player.name}</span>
-            <span className="text-sm text-emerald-400">{player.phone ?? ''}</span>
+            <ChipAvatar name={player.name} size={42} faded={!player.active} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-bold text-ivory-50">{player.name}</span>
+              <span className="text-sm text-ink-400">{player.phone ?? ''}</span>
+            </span>
+            <Icon name="chevron" size={18} className="text-ink-400" />
           </button>
         </li>
       ))}
@@ -364,7 +363,7 @@ function PlayerDetail({
 
   return (
     <div className="flex flex-col gap-4">
-      <Button variant="secondary" onClick={onBack}>
+      <Button variant="ghost" onClick={onBack}>
         ← Jugadores
       </Button>
       <Notice text={notice} />
@@ -388,8 +387,8 @@ function PlayerDetail({
             Reiniciar su PIN
           </Button>
           {player.active && confirming ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-red-400 p-3">
-              <p className="text-sm">
+            <div className="animate-rise flex flex-col gap-3 rounded-2xl border border-chip-500/50 bg-chip-900/30 p-3">
+              <p className="text-sm text-ivory-300">
                 {player.name} no aparecerá para mesas nuevas. No se borra nada: su historial y sus
                 deudas se conservan, y se puede volver a activar.
               </p>

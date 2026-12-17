@@ -11,7 +11,9 @@ import { useDeps, usePhotos } from '../deps-context';
 import { KIND_LABEL, METHOD_LABEL } from '../labels';
 import { messageFor } from '../messages';
 import type { PhotoSource } from '../photos';
-import { Button, ErrorText, groupThousands, PinPad, Section } from '../ui';
+import { Button, ErrorText, groupThousands, PinPad, Section, StepChips } from '../ui';
+
+const STEPS = ['Método', 'Foto', 'PIN', 'Autorizar'] as const;
 import { HandOver } from './hand-over';
 import { ReasonForm } from './reason-form';
 
@@ -110,19 +112,25 @@ export function TransactionFlow({
   if (transaction.photoSha256 === null) {
     return (
       <div className="flex flex-col gap-4">
+        <StepChips steps={STEPS} current={1} />
         <Section title={`${playerName}: foto del comprobante`}>
-          <p className="mb-4 text-sm text-emerald-200">
+          <p className="mb-4 text-sm text-ink-300">
             {description}. Toma la foto de la transferencia o de los billetes.
           </p>
           <div className="flex flex-col gap-3">
-            <Button disabled={busy} onClick={() => void takePhoto('camera')}>
+            <Button icon="camera" disabled={busy} onClick={() => void takePhoto('camera')}>
               Tomar foto
             </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => void takePhoto('gallery')}>
+            <Button
+              variant="secondary"
+              icon="image"
+              disabled={busy}
+              onClick={() => void takePhoto('gallery')}
+            >
               Elegir de la galería
             </Button>
             {busy ? (
-              <p role="status" className="text-sm text-emerald-300">
+              <p role="status" className="text-sm text-ink-300">
                 Guardando la foto…
               </p>
             ) : null}
@@ -137,8 +145,9 @@ export function TransactionFlow({
   if (transaction.confirmedAt === null) {
     return (
       <div className="flex flex-col gap-4">
+        <StepChips steps={STEPS} current={2} />
         <HandOver name={playerName}>
-          <p className="text-center text-sm text-emerald-200">
+          <p className="text-center text-sm text-ink-300">
             {playerName}, con tu PIN confirmas: {description}.
           </p>
           <PinPad
@@ -174,14 +183,15 @@ export function TransactionFlow({
 
   return (
     <div className="flex flex-col gap-4">
+      <StepChips steps={STEPS} current={3} />
       <Section title={`Autorizar: ${playerName}`}>
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-emerald-200">
+          <p className="text-sm text-ink-300">
             {description}. {playerName} ya confirmó con su PIN. Revisa que la plata llegó.
           </p>
           <PhotoPreview sha256={transaction.photoSha256} />
           <ErrorText message={error} />
-          <Button disabled={busy} onClick={() => void authorize()}>
+          <Button icon="check" disabled={busy} onClick={() => void authorize()}>
             La plata llegó: autorizar
           </Button>
         </div>
@@ -204,15 +214,15 @@ export function PhotoPreview({ sha256 }: { readonly sha256: string }): React.JSX
       active = false;
     };
   }, [photos, sha256]);
-  if (url === undefined) return <p className="text-sm text-emerald-300">Cargando la foto…</p>;
+  if (url === undefined) return <p className="text-sm text-ink-300">Cargando la foto…</p>;
   if (url === null) {
-    return <p className="text-sm text-amber-300">La foto no está en este celular.</p>;
+    return <p className="text-sm font-semibold text-chip-300">La foto no está en este celular.</p>;
   }
   return (
     <img
       src={url}
       alt="Comprobante"
-      className="max-h-80 w-full rounded-xl bg-black object-contain"
+      className="max-h-80 w-full rounded-2xl border border-white/10 bg-black object-contain"
     />
   );
 }

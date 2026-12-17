@@ -3,7 +3,7 @@ import { formatPesos } from '@poker/core';
 import { useEffect, useState } from 'react';
 import { useDeps } from '../deps-context';
 import { messageFor } from '../messages';
-import { Button, ErrorText, groupThousands, NumberField, Section } from '../ui';
+import { Button, ChipAvatar, ErrorText, groupThousands, NumberField, Section } from '../ui';
 import { sortPlayers } from './players-screen';
 
 /** Fichas que da un monto con el valor de ficha, o `null` si no da un número entero. */
@@ -57,7 +57,7 @@ export function NewCashGameScreen({
 
   if (players === null || form === null) {
     return (
-      <p role="status" className="text-emerald-300">
+      <p role="status" className="text-ink-300">
         Cargando…
       </p>
     );
@@ -146,10 +146,10 @@ export function NewCashGameScreen({
             }}
             hint={chipsHint(buyInChips)}
           />
-          <label className="flex min-h-12 items-center gap-3">
+          <label className="flex min-h-13 items-center gap-3 rounded-2xl border border-white/10 bg-ink-950/60 px-4 font-semibold text-ivory-100">
             <input
               type="checkbox"
-              className="h-6 w-6 accent-emerald-400"
+              className="h-6 w-6 accent-felt-500"
               checked={form.allowRebuy}
               onChange={(event) => {
                 edit({ allowRebuy: event.target.checked });
@@ -171,11 +171,11 @@ export function NewCashGameScreen({
       </Section>
 
       <Section title={`Jugadores (${String(form.seats.length)})`}>
-        <p className="mb-3 text-sm text-emerald-300">
+        <p className="mb-3 text-sm text-ink-300">
           Tócalos en el orden en que se sientan: ese orden desempata al repartir.
         </p>
         {players.length === 0 ? (
-          <p className="text-sm text-amber-300">
+          <p className="text-sm font-semibold text-chip-300">
             No hay jugadores activos. Agrégalos primero en la pestaña Jugadores.
           </p>
         ) : (
@@ -190,12 +190,15 @@ export function NewCashGameScreen({
                     onClick={() => {
                       toggleSeat(player.id);
                     }}
-                    className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left ${seat >= 0 ? 'bg-emerald-700' : 'bg-emerald-950'}`}
+                    className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border px-3 text-left font-semibold transition-all duration-200 active:scale-[0.98] ${seat >= 0 ? 'border-felt-500/50 bg-felt-800/70 text-ivory-50' : 'border-white/[0.06] bg-ink-850 text-ivory-300'}`}
                   >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-emerald-400 text-sm font-bold">
+                    <ChipAvatar name={player.name} size={36} faded={seat < 0} />
+                    <span className="flex-1">{player.name}</span>
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-extrabold transition-all duration-200 ${seat >= 0 ? 'scale-100 bg-felt-500 text-ivory-50' : 'scale-90 border border-ink-600 text-transparent'}`}
+                    >
                       {seat >= 0 ? seat + 1 : ''}
                     </span>
-                    {player.name}
                   </button>
                 </li>
               );
@@ -205,13 +208,13 @@ export function NewCashGameScreen({
       </Section>
 
       {form.houseFee !== null && form.buyIn !== null ? (
-        <p className="text-sm text-emerald-300">
+        <p className="rounded-2xl bg-ink-850 px-4 py-3 text-sm text-ivory-300">
           Entrada de {formatPesos(form.buyIn)}; la casa cobra {formatPesos(form.houseFee)} al
           cierre.
         </p>
       ) : null}
       <ErrorText message={error} />
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" icon="table" disabled={busy}>
         Abrir la mesa
       </Button>
       <Button variant="secondary" onClick={onCancel}>

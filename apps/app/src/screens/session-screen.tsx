@@ -18,6 +18,7 @@ import {
   type TransactionKind,
 } from '@poker/core';
 import { useCallback, useEffect, useState } from 'react';
+import { Icon, type IconName } from '../brand';
 import { useDeps } from '../deps-context';
 import {
   formatWhen,
@@ -29,7 +30,17 @@ import {
   transactionStep,
 } from '../labels';
 import { messageFor } from '../messages';
-import { Button, ErrorText, groupThousands, NumberField, Section } from '../ui';
+import {
+  Badge,
+  Button,
+  ChipAvatar,
+  ErrorText,
+  groupThousands,
+  Money,
+  Notice,
+  NumberField,
+  Section,
+} from '../ui';
 import { sortPlayers } from './players-screen';
 import { ReasonForm } from './reason-form';
 import { describeTransaction, TransactionFlow } from './transaction-flow';
@@ -93,7 +104,7 @@ export function SessionScreen({
   if (loadError !== null) return <ErrorText message={loadError} />;
   if (view === null) {
     return (
-      <p role="status" className="text-emerald-300">
+      <p role="status" className="text-ink-300">
         Cargando la mesa…
       </p>
     );
@@ -241,27 +252,27 @@ export function SessionScreen({
 
   return (
     <div className="flex flex-col gap-4">
-      <Button variant="secondary" onClick={onBack}>
+      <Button variant="ghost" onClick={onBack}>
         ← Mesas
       </Button>
-      <header className="rounded-2xl bg-emerald-800 p-4">
-        <p className="text-sm text-emerald-200">
-          {SESSION_TYPE_LABEL[view.session.type]} · {formatWhen(view.session.createdAt)} ·{' '}
-          {SESSION_STATUS_LABEL[view.session.status]}
-        </p>
-        <p className="text-3xl font-bold">{formatPesos(view.pot)}</p>
-        <p className="text-sm text-emerald-200">
-          En la mesa (autorizado). Cuota de la casa: {formatPesos(view.session.houseFee)}.
-        </p>
-      </header>
-      {notice === null ? null : (
-        <p role="status" className="rounded-xl bg-emerald-700 px-3 py-2 text-sm font-medium">
-          {notice}
-        </p>
-      )}
+      <PokerTable
+        view={view}
+        onSeat={
+          open
+            ? (playerId) => {
+                setNotice(null);
+                setPanel({ kind: 'player', playerId });
+              }
+            : undefined
+        }
+      />
+      <Notice text={notice} tone={notice?.includes('BLOQUEADO') === true ? 'warn' : 'ok'} />
 
       {unresolved.length === 0 ? null : (
-        <Section title={`Por resolver (${String(unresolved.length)})`}>
+        <Section
+          title={`Por resolver (${String(unresolved.length)})`}
+          aside={<Badge tone="blocked">BLOQUEO</Badge>}
+        >
           <ul className="flex flex-col gap-2">
             {unresolved.map((t) => (
               <li key={t.id}>
@@ -270,13 +281,19 @@ export function SessionScreen({
                   onClick={() => {
                     setPanel({ kind: 'flow', transactionId: t.id });
                   }}
-                  className="flex min-h-14 w-full items-center justify-between gap-2 rounded-xl bg-amber-300 px-3 text-left text-amber-950"
+                  className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-chip-500/50 bg-gradient-to-r from-chip-900/80 to-ink-850 px-3 text-left transition-transform active:scale-[0.98]"
                 >
-                  <span>
-                    <span className="font-semibold">{nameOf(t.playerId)}</span> ·{' '}
-                    {KIND_LABEL[t.kind]} {formatPesos(t.amount)}
+                  <ChipAvatar name={nameOf(t.playerId)} size={36} blocked />
+                  <span className="min-w-0 flex-1">
+                    <span className="font-bold text-ivory-50">{nameOf(t.playerId)}</span> ·{' '}
+                    <span className="text-ivory-300">
+                      {KIND_LABEL[t.kind]} {formatPesos(t.amount)}
+                    </span>
+                    <br />
+                    <span className="text-sm font-semibold text-chip-300">
+                      {transactionStep(t)} →
+                    </span>
                   </span>
-                  <span className="text-sm">{transactionStep(t)} →</span>
                 </button>
               </li>
             ))}
@@ -285,7 +302,7 @@ export function SessionScreen({
       )}
 
       <Section title={`Jugadores (${String(view.players.length)})`}>
-        <ul className="flex flex-col divide-y divide-emerald-800">
+        <ul className="flex flex-col gap-2">
           {view.players.map((p) => (
             <li key={p.player.id}>
               <button
@@ -295,17 +312,29 @@ export function SessionScreen({
                   setNotice(null);
                   setPanel({ kind: 'player', playerId: p.player.id });
                 }}
-                className="flex min-h-14 w-full items-center justify-between gap-2 py-2 text-left"
+                className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-white/[0.06] bg-ink-850 px-3 py-2 text-left transition-transform enabled:active:scale-[0.98]"
               >
-                <span className="flex items-center gap-2">
-                  <span className="text-xs text-emerald-400">{p.seat.seat}</span>
-                  <span className="font-medium">{p.player.name}</span>
+                <span className="w-4 text-center text-xs font-bold text-ink-400 tabular">
+                  {p.seat.seat}
+                </span>
+                <ChipAvatar
+                  name={p.player.name}
+                  size={38}
+                  blocked={p.blocked}
+                  faded={p.seat.leftAt !== null}
+                />
+                <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  <span className="max-w-full truncate font-bold text-ivory-50">
+                    {p.player.name}
+                  </span>
                   <SeatBadge seat={p} />
                 </span>
                 <span className="text-right text-sm">
-                  {formatPesos(p.paidIn)}
+                  <span className="font-display font-bold text-ivory-50 tabular">
+                    {formatPesos(p.paidIn)}
+                  </span>
                   <br />
-                  <span className="text-emerald-400">{groupThousands(p.chipsBought)} fichas</span>
+                  <span className="text-ink-400">{groupThousands(p.chipsBought)} fichas</span>
                 </span>
               </button>
             </li>
@@ -315,6 +344,7 @@ export function SessionScreen({
           <div className="pt-3">
             <Button
               variant="secondary"
+              icon="plus"
               onClick={() => {
                 setNotice(null);
                 setPanel({ kind: 'add-player' });
@@ -328,11 +358,11 @@ export function SessionScreen({
 
       <Section title="Movimientos">
         {view.transactions.length === 0 ? (
-          <p className="text-sm text-emerald-300">
+          <p className="text-sm text-ink-400">
             Todavía no hay movimientos. Toca un jugador para registrar su entrada.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y divide-emerald-800">
+          <ul className="flex flex-col gap-2">
             {[...view.transactions].reverse().map((t) => (
               <TransactionRow
                 key={t.id}
@@ -352,20 +382,91 @@ export function SessionScreen({
   );
 }
 
+/** Dónde va el puesto `index` de `count` alrededor del óvalo: el 1 abajo, hacia la derecha. */
+export function seatPosition(index: number, count: number): { left: string; top: string } {
+  const angle = Math.PI / 2 + (index * 2 * Math.PI) / Math.max(count, 1);
+  const left = 50 + 41 * Math.cos(angle);
+  const top = 50 + 43 * Math.sin(angle);
+  return { left: `${left.toFixed(2)}%`, top: `${top.toFixed(2)}%` };
+}
+
+/**
+ * La mesa de paño: el pozo en el centro y los jugadores como fichas alrededor del riel. Los puestos
+ * son un atajo para el dedo; la lista de jugadores de abajo es la versión accesible.
+ */
+function PokerTable({
+  view,
+  onSeat,
+}: {
+  readonly view: SessionView;
+  readonly onSeat: ((playerId: string) => void) | undefined;
+}): React.JSX.Element {
+  const count = view.players.length;
+  return (
+    <section
+      aria-label="La mesa"
+      className="animate-rise relative mx-auto aspect-[4/5] w-full max-w-sm"
+    >
+      {/* El riel negro con un filo rojo, y el paño adentro. */}
+      <div className="absolute inset-[9%] rounded-[50%] bg-gradient-to-b from-ink-700 to-ink-950 p-[3.5%] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.9),inset_0_2px_0_rgb(255_255_255/0.08)] ring-1 ring-chip-600/60">
+        <div className="felt relative flex h-full w-full flex-col items-center justify-center rounded-[50%] shadow-[inset_0_0_40px_rgb(0_0_0/0.6)]">
+          <div className="pointer-events-none absolute inset-[7%] rounded-[50%] border border-dashed border-ivory-100/15" />
+          <p className="text-xs font-bold tracking-wide text-felt-300">
+            {SESSION_TYPE_LABEL[view.session.type]} · {SESSION_STATUS_LABEL[view.session.status]}
+          </p>
+          <Money
+            as="p"
+            value={view.pot}
+            className="font-display text-4xl font-extrabold text-ivory-50 drop-shadow-[0_2px_8px_rgb(0_0_0/0.5)]"
+          />
+          <p className="max-w-[10rem] text-center text-[11px] leading-snug text-ivory-300">
+            En la mesa (autorizado). Cuota de la casa: {formatPesos(view.session.houseFee)}.
+          </p>
+          <p className="mt-1 text-[11px] text-ivory-300/70">{formatWhen(view.session.createdAt)}</p>
+        </div>
+      </div>
+      <ul aria-hidden="true">
+        {view.players.map((p, index) => {
+          const left = p.seat.leftAt !== null;
+          return (
+            <li
+              key={p.player.id}
+              className="absolute -translate-x-1/2 -translate-y-1/2"
+              style={seatPosition(index, count)}
+            >
+              <button
+                type="button"
+                tabIndex={-1}
+                disabled={onSeat === undefined}
+                onClick={() => {
+                  onSeat?.(p.player.id);
+                }}
+                className="flex w-16 flex-col items-center gap-0.5 transition-transform enabled:active:scale-90"
+              >
+                <span className="relative">
+                  <ChipAvatar name={p.player.name} size={44} blocked={p.blocked} faded={left} />
+                  {p.blocked ? (
+                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-chip-500 text-[10px] font-black text-ivory-50 ring-2 ring-ink-950">
+                      !
+                    </span>
+                  ) : null}
+                </span>
+                <span className="max-w-full truncate rounded-full bg-ink-950/80 px-1.5 text-[11px] font-bold text-ivory-100">
+                  {p.player.name}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function SeatBadge({ seat }: { readonly seat: SessionPlayerView }): React.JSX.Element | null {
-  if (seat.blocked) {
-    return (
-      <span className="rounded-md bg-red-500 px-2 py-0.5 text-xs font-bold text-white">
-        BLOQUEADO
-      </span>
-    );
-  }
+  if (seat.blocked) return <Badge tone="blocked">BLOQUEADO</Badge>;
   if (seat.seat.leftAt !== null) {
-    return (
-      <span className="rounded-md bg-emerald-950 px-2 py-0.5 text-xs text-emerald-300">
-        Se fue · {groupThousands(seat.seat.finalChips ?? 0)} fichas
-      </span>
-    );
+    return <Badge tone="muted">Se fue · {groupThousands(seat.seat.finalChips ?? 0)} fichas</Badge>;
   }
   return null;
 }
@@ -384,12 +485,20 @@ function TransactionRow({
   const status = transactionStatus(transaction);
   const struck = status === 'rejected' || status === 'voided';
   return (
-    <li className="flex items-center justify-between gap-2 py-2 text-sm">
-      <span className={struck ? 'text-emerald-500 line-through' : ''}>
+    <li className="flex items-center justify-between gap-2 rounded-2xl bg-ink-850 px-3 py-2.5 text-sm">
+      <span className={struck ? 'text-ink-400 line-through' : 'text-ivory-100'}>
         {formatWhen(transaction.createdAt)} · {name} · {KIND_LABEL[transaction.kind]}{' '}
         {formatPesos(transaction.amount)} · {METHOD_LABEL[transaction.method]}
         <br />
-        <span className="text-emerald-400">
+        <span
+          className={
+            status === 'authorized'
+              ? 'font-semibold text-felt-300'
+              : struck
+                ? 'text-ink-400'
+                : 'font-semibold text-chip-300'
+          }
+        >
           {transactionStep(transaction)}
           {transaction.reason === null ? '' : `: ${transaction.reason}`}
         </span>
@@ -398,7 +507,7 @@ function TransactionRow({
         <button
           type="button"
           onClick={onVoid}
-          className="min-h-10 rounded-lg border border-red-400 px-3 text-red-300"
+          className="min-h-11 shrink-0 rounded-xl border border-chip-500/60 px-3 font-bold text-chip-300 active:bg-chip-900/50"
         >
           Anular
         </button>
@@ -430,18 +539,25 @@ function PlayerPanel({
   return (
     <div className="flex flex-col gap-4">
       <Section title={name}>
-        <p className="mb-4 text-sm text-emerald-200">
+        <div className="mb-4 flex items-center gap-3">
+          <ChipAvatar name={name} size={56} blocked={pending !== undefined} faded={left} />
+          <Money
+            value={seat.paidIn}
+            className="font-display text-3xl font-extrabold text-ivory-50"
+          />
+        </div>
+        <p className="mb-4 text-sm text-ink-300">
           Puesto {seat.seat.seat}. Ha puesto {formatPesos(seat.paidIn)} (
           {groupThousands(seat.chipsBought)} fichas).
         </p>
         <div className="flex flex-col gap-3">
           {left ? (
-            <p className="text-sm text-emerald-300">
+            <p className="text-sm text-ink-300">
               Se fue con {groupThousands(seat.seat.finalChips ?? 0)} fichas. Se le paga al cierre.
             </p>
           ) : pending !== undefined ? (
             <>
-              <p className="text-sm font-semibold text-red-300">
+              <p className="text-sm font-semibold text-chip-300">
                 BLOQUEADO: tiene un movimiento sin resolver ({transactionStep(pending)}).
               </p>
               <Button
@@ -455,7 +571,7 @@ function PlayerPanel({
           ) : (
             <>
               {purchase === null ? (
-                <p className="text-sm text-emerald-300">Esta mesa no permite recargas.</p>
+                <p className="text-sm text-ink-400">Esta mesa no permite recargas.</p>
               ) : (
                 <Button
                   onClick={() => {
@@ -471,19 +587,26 @@ function PlayerPanel({
                   )}
                 </Button>
               )}
-              <Button variant="secondary" onClick={onLeave}>
+              <Button variant="secondary" icon="exit" onClick={onLeave}>
                 Se va de la mesa
               </Button>
             </>
           )}
         </div>
       </Section>
-      <Button variant="secondary" onClick={onBack}>
+      <Button variant="ghost" onClick={onBack}>
         ← La mesa
       </Button>
     </div>
   );
 }
+
+const METHOD_ICON: Record<PaymentMethod, IconName> = {
+  cash: 'cash',
+  nequi: 'phone',
+  daviplata: 'phone',
+  bank: 'bank',
+};
 
 function MethodPicker({
   title,
@@ -498,7 +621,7 @@ function MethodPicker({
   const [busy, setBusy] = useState(false);
   return (
     <Section title={title}>
-      <p className="mb-3 text-sm text-emerald-200">¿Cómo pagó?</p>
+      <p className="mb-3 text-sm text-ink-300">¿Cómo pagó?</p>
       <div className="grid grid-cols-2 gap-3">
         {METHODS.map((method) => (
           <button
@@ -512,8 +635,9 @@ function MethodPicker({
                 setError(failure);
               });
             }}
-            className="min-h-16 rounded-2xl bg-emerald-700 text-lg font-semibold active:bg-emerald-600 disabled:opacity-50"
+            className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-ink-800 to-ink-900 text-lg font-bold text-ivory-50 transition-transform active:scale-95 active:border-felt-500/60 disabled:opacity-50"
           >
+            <Icon name={METHOD_ICON[method]} size={26} className="text-felt-300" />
             {METHOD_LABEL[method]}
           </button>
         ))}
@@ -552,7 +676,7 @@ function LeaveForm({
           void onConfirm(chips).then(setError);
         }}
       >
-        <p className="text-sm text-emerald-200">
+        <p className="text-sm text-ink-300">
           Cuenta sus fichas delante de él. Recoge las fichas: se le paga al cierre de la noche.
         </p>
         <NumberField
@@ -598,9 +722,9 @@ function AddPlayer({
 
   return (
     <Section title="Sentar a otro jugador">
-      <p className="mb-3 text-sm text-emerald-200">Llega tarde: se sienta al final del orden.</p>
+      <p className="mb-3 text-sm text-ink-300">Llega tarde: se sienta al final del orden.</p>
       {players === null ? null : players.length === 0 ? (
-        <p className="text-sm text-amber-300">
+        <p className="text-sm font-semibold text-chip-300">
           Todos los jugadores activos ya están en la mesa. Para uno nuevo, agrégalo en Jugadores.
         </p>
       ) : (

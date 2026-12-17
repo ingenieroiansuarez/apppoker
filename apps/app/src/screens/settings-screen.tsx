@@ -54,7 +54,7 @@ export function SettingsScreen({
 
   if (form === null) {
     return (
-      <p role="status" className="text-emerald-300">
+      <p role="status" className="text-ink-300">
         Cargando…
       </p>
     );
@@ -120,7 +120,9 @@ export function SettingsScreen({
             }}
             hint={chipsHint(form.defaultChipValue)}
           />
-          <h3 className="pt-2 font-semibold">Cuentas donde se recibe la plata</h3>
+          <h3 className="pt-2 font-display font-bold text-ivory-50">
+            Cuentas donde se recibe la plata
+          </h3>
           <TextField
             label="Nequi"
             inputMode="tel"
@@ -147,7 +149,7 @@ export function SettingsScreen({
           />
           <ErrorText message={error} />
           {saved ? (
-            <p role="status" className="text-sm font-medium text-emerald-300">
+            <p role="status" className="animate-rise text-sm font-bold text-felt-300">
               Guardado.
             </p>
           ) : null}
@@ -158,10 +160,10 @@ export function SettingsScreen({
       </Section>
       <Section title="Seguridad">
         <div className="flex flex-col gap-3">
-          <Button variant="secondary" onClick={onChangePin}>
+          <Button variant="secondary" icon="lock" onClick={onChangePin}>
             Cambiar PIN de banquero
           </Button>
-          <Button variant="secondary" onClick={onLock}>
+          <Button variant="secondary" icon="exit" onClick={onLock}>
             Bloquear la app
           </Button>
         </div>

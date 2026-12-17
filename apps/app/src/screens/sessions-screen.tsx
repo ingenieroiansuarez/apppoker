@@ -1,9 +1,9 @@
 import { listSessions, type SessionSummary } from '@poker/application';
-import { formatPesos } from '@poker/core';
 import { useEffect, useState } from 'react';
 import { useDeps } from '../deps-context';
 import { formatWhen, SESSION_STATUS_LABEL, SESSION_TYPE_LABEL } from '../labels';
-import { Button, Section } from '../ui';
+import { ChipMark, Icon } from '../brand';
+import { Button, Money, Section } from '../ui';
 import { NewCashGameScreen } from './new-cash-game-screen';
 import { SessionScreen } from './session-screen';
 
@@ -48,7 +48,7 @@ export function SessionsScreen(): React.JSX.Element {
   }
   if (sessions === null) {
     return (
-      <p role="status" className="text-emerald-300">
+      <p role="status" className="text-ink-300">
         Cargando…
       </p>
     );
@@ -59,16 +59,31 @@ export function SessionsScreen(): React.JSX.Element {
 
   return (
     <div className="flex flex-col gap-4">
-      <Button
-        onClick={() => {
-          setView({ kind: 'new' });
-        }}
-      >
-        Nueva mesa libre
-      </Button>
+      <div className="felt animate-rise relative overflow-hidden rounded-[2rem] border border-felt-500/25 p-5">
+        <ChipMark
+          size={120}
+          className="pointer-events-none absolute -top-6 -right-8 rotate-12 opacity-90 drop-shadow-[0_18px_24px_rgb(0_0_0/0.6)]"
+        />
+        <p className="text-xs font-bold tracking-wide text-felt-300">Mesas abiertas</p>
+        <p className="font-display text-5xl font-extrabold text-ivory-50 tabular">
+          {current.length}
+        </p>
+        <p className="mt-1 mb-4 max-w-[13rem] text-sm text-ivory-300">
+          Cada peso con foto y con el PIN del jugador.
+        </p>
+        <Button
+          variant="brand"
+          icon="plus"
+          onClick={() => {
+            setView({ kind: 'new' });
+          }}
+        >
+          Nueva mesa libre
+        </Button>
+      </div>
       <Section title="Esta noche">
         {current.length === 0 ? (
-          <p className="text-sm text-emerald-300">No hay mesas abiertas.</p>
+          <p className="text-sm text-ink-400">No hay mesas abiertas.</p>
         ) : (
           <SessionRows
             sessions={current}
@@ -100,7 +115,7 @@ function SessionRows({
   readonly onOpen: (sessionId: string) => void;
 }): React.JSX.Element {
   return (
-    <ul className="flex flex-col divide-y divide-emerald-800">
+    <ul className="flex flex-col gap-2">
       {sessions.map(({ session, playerCount, pot }) => (
         <li key={session.id}>
           <button
@@ -108,22 +123,28 @@ function SessionRows({
             onClick={() => {
               onOpen(session.id);
             }}
-            className="flex min-h-14 w-full items-center justify-between gap-2 py-2 text-left"
+            className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-white/[0.06] bg-ink-850 px-3 py-2.5 text-left transition-transform active:scale-[0.98]"
           >
-            <span>
-              <span className="font-medium">{SESSION_TYPE_LABEL[session.type]}</span>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-felt-800 text-felt-300">
+              <Icon name="table" size={22} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="font-bold text-ivory-50">{SESSION_TYPE_LABEL[session.type]}</span>
               <br />
-              <span className="text-sm text-emerald-400">
+              <span className="text-sm text-ink-400">
                 {formatWhen(session.createdAt)} · {playerCount} jugadores
               </span>
             </span>
             <span className="text-right">
-              {formatPesos(pot)}
+              <Money value={pot} className="font-display font-bold text-ivory-50" />
               <br />
-              <span className="text-sm text-emerald-400">
+              <span
+                className={`text-xs font-bold ${session.status === 'closed' ? 'text-ink-400' : 'text-felt-300'}`}
+              >
                 {SESSION_STATUS_LABEL[session.status]}
               </span>
             </span>
+            <Icon name="chevron" size={18} className="text-ink-400" />
           </button>
         </li>
       ))}

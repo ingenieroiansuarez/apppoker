@@ -35,7 +35,7 @@ export function ReasonForm({
           });
         }}
       >
-        <p className="text-sm text-emerald-200">{detail}</p>
+        <p className="text-sm text-ink-300">{detail}</p>
         <TextField
           label="Motivo"
           value={reason}

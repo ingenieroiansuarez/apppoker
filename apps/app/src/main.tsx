@@ -57,7 +57,7 @@ if (root === null) throw new Error('Falta el elemento #root en index.html');
 void start().then(({ deps, photos, selfTest, device }) => {
   createRoot(root).render(
     <StrictMode>
-      <App deps={deps} photos={photos} runSelfTest={selfTest} device={device} />
+      <App deps={deps} photos={photos} runSelfTest={selfTest} device={device} showSplash />
     </StrictMode>,
   );
 });
