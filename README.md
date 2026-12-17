@@ -6,7 +6,7 @@ La especificación está en [`docs/`](docs/).
 
 ## Cómo correrlo
 
-Necesitas Node 22 y pnpm 10 (`corepack enable` lo instala).
+Necesitas Node 24 y pnpm 10 (`corepack enable` lo instala).
 
 ```bash
 pnpm install --frozen-lockfile

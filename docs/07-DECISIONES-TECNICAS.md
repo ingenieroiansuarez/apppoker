@@ -85,7 +85,7 @@ a los jugadores por WhatsApp (y en la fase 2, la blockchain).
 
 ## DT-009 — Herramientas (2026-12-17)
 
-Node 22, pnpm 10 (fijados en `package.json` y `.nvmrc`). TypeScript 6.0: typescript-eslint 8 aún no
+Node 24 LTS (Capacitor 9 lo exige; antes era 22), pnpm 10 (fijados en `package.json` y `.nvmrc`). TypeScript 6.0: typescript-eslint 8 aún no
 soporta TypeScript 7. ESLint `strictTypeChecked`. Dependabot semanal agrupado.
 
 ## DT-010 — Respuesta a la revisión adversarial del plan (2026-12-17)

@@ -36,7 +36,7 @@ Las preguntas de `docs/06` se hacen cuando el hito las necesita. Si no hay respu
 | Capa                 | Herramienta                                                                       |
 | -------------------- | --------------------------------------------------------------------------------- |
 | Lenguaje             | TypeScript 6 estricto (`tsconfig.base.json`)                                      |
-| Monorepo             | pnpm 10 workspaces, Node 22 (`.nvmrc`)                                            |
+| Monorepo             | pnpm 10 workspaces, Node 24 LTS (`.nvmrc`)                                        |
 | Pruebas              | Vitest 5 (proyectos por paquete), `@vitest/coverage-v8`, fast-check (propiedades) |
 | Calidad              | ESLint 10 (`strictTypeChecked`), Prettier 3                                       |
 | Hash                 | `@noble/hashes` (SHA-256, PBKDF2)                                                 |
