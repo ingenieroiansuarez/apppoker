@@ -1,261 +1,146 @@
-import { formatPesos } from '@poker/core';
+import { getSettings, type Dependencies } from '@poker/application';
 import { useEffect, useState } from 'react';
-import type { AlarmCheck, DeviceServices, PhotoCheck } from './device';
+import { DepsProvider } from './deps-context';
+import type { DeviceServices } from './device';
+import { DiagnosticsScreen } from './screens/diagnostics-screen';
+import { PinSetupScreen } from './screens/pin-setup-screen';
+import { SettingsScreen } from './screens/settings-screen';
+import { UnlockScreen } from './screens/unlock-screen';
 import type { CheckResult } from './self-test';
 
 export interface AppProps {
-  /** Corre el autodiagnóstico; se inyecta para poder probar la pantalla sin SQLite. */
+  readonly deps: Dependencies;
+  /** Corre el autodiagnóstico en bases aparte; se inyecta para probar sin SQLite. */
   readonly runSelfTest: () => Promise<CheckResult[]>;
   /** La cámara y las alarmas del celular. En la web no hay. */
   readonly device?: DeviceServices | undefined;
 }
 
-type State =
-  | { readonly kind: 'running' }
-  | { readonly kind: 'done'; readonly results: CheckResult[] }
-  | { readonly kind: 'crashed'; readonly message: string };
+const TABS = [
+  { id: 'settings', label: 'Ajustes' },
+  { id: 'diagnostics', label: 'Diagnóstico' },
+] as const;
 
-export function App({ runSelfTest, device }: AppProps): React.JSX.Element {
-  const [state, setState] = useState<State>({ kind: 'running' });
+type TabId = (typeof TABS)[number]['id'];
+
+type Gate =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'crashed'; readonly message: string }
+  | { readonly kind: 'create-pin' }
+  | { readonly kind: 'locked' }
+  | { readonly kind: 'open' }
+  | { readonly kind: 'change-pin' };
+
+/**
+ * La puerta y la navegación: sin PIN de banquero se crea uno; con PIN, la app arranca bloqueada.
+ * Abierta, muestra las pestañas abajo, a la mano del pulgar.
+ */
+export function App({ deps, runSelfTest, device }: AppProps): React.JSX.Element {
+  const [gate, setGate] = useState<Gate>({ kind: 'loading' });
+  const [tab, setTab] = useState<TabId>('settings');
 
   useEffect(() => {
     let active = true;
-    runSelfTest().then(
-      (results) => {
-        if (active) setState({ kind: 'done', results });
+    getSettings(deps).then(
+      (settings) => {
+        if (active) setGate({ kind: settings.banker.pin === null ? 'create-pin' : 'locked' });
       },
       (error: unknown) => {
-        if (active) setState({ kind: 'crashed', message: String(error) });
+        if (active) setGate({ kind: 'crashed', message: String(error) });
       },
     );
     return () => {
       active = false;
     };
-  }, [runSelfTest]);
+  }, [deps]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 px-4 py-6 text-emerald-50">
-      <header>
-        <h1 className="text-2xl font-bold">Cuentas Póker</h1>
-        <p className="text-sm text-emerald-200">
-          La plata de la noche, clara para todos. Ejemplo de monto: {formatPesos(1_250_000)}
-        </p>
-      </header>
-
-      <Card id="autodiagnostico" title="Autodiagnóstico">
-        <SelfTestBody state={state} />
-      </Card>
-
-      <Card id="foto" title="Foto">
-        {device === undefined ? (
-          <OnlyOnPhone />
-        ) : (
-          <DeviceAction
-            label="Tomar foto de prueba"
-            run={() => device.takeAndStorePhoto()}
-            render={(photo) => <PhotoResult photo={photo} />}
-          />
-        )}
-      </Card>
-
-      <Card id="alarmas" title="Alarmas">
-        {device === undefined ? (
-          <OnlyOnPhone />
-        ) : (
-          <>
-            <p className="mb-3 text-sm text-emerald-200">
-              Programa tres notificaciones seguidas, la primera en 30 segundos. Apaga la pantalla y
-              espera: deben sonar las tres.
-            </p>
-            <DeviceAction
-              label="Programar 3 alarmas"
-              run={() => device.scheduleTestAlarms()}
-              render={(alarms) => <AlarmResult alarms={alarms} />}
-            />
-            <SamsungTips />
-          </>
-        )}
-      </Card>
-    </main>
+    <DepsProvider value={deps}>
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col text-emerald-50">
+        <header className="px-4 pt-6 pb-2">
+          <h1 className="text-2xl font-bold">Cuentas Póker</h1>
+        </header>
+        <main className="flex-1 px-4 pb-28">
+          <Body gate={gate} setGate={setGate} tab={tab} runSelfTest={runSelfTest} device={device} />
+        </main>
+        {gate.kind === 'open' ? (
+          <nav
+            aria-label="Secciones"
+            className="fixed inset-x-0 bottom-0 border-t border-emerald-800 bg-emerald-950 pb-[env(safe-area-inset-bottom)]"
+          >
+            <ul className="mx-auto flex max-w-md">
+              {TABS.map((item) => (
+                <li key={item.id} className="flex-1">
+                  <button
+                    type="button"
+                    aria-current={tab === item.id ? 'page' : undefined}
+                    onClick={() => {
+                      setTab(item.id);
+                    }}
+                    className={`min-h-14 w-full text-sm font-semibold ${tab === item.id ? 'text-emerald-300' : 'text-emerald-500'}`}
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
+      </div>
+    </DepsProvider>
   );
 }
 
-function Card({
-  id,
-  title,
-  children,
+function Body({
+  gate,
+  setGate,
+  tab,
+  runSelfTest,
+  device,
 }: {
-  readonly id: string;
-  readonly title: string;
-  readonly children: React.ReactNode;
+  readonly gate: Gate;
+  readonly setGate: (gate: Gate) => void;
+  readonly tab: TabId;
+  readonly runSelfTest: () => Promise<CheckResult[]>;
+  readonly device: DeviceServices | undefined;
 }): React.JSX.Element {
-  return (
-    <section aria-labelledby={id} className="rounded-xl bg-emerald-900 p-4">
-      <h2 id={id} className="mb-3 text-lg font-semibold">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function OnlyOnPhone(): React.JSX.Element {
-  return <p className="text-sm text-emerald-200">Solo en el celular.</p>;
-}
-
-type ActionState<T> =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'working' }
-  | { readonly kind: 'done'; readonly value: T }
-  | { readonly kind: 'failed'; readonly message: string };
-
-/** Un botón que corre algo del celular y muestra el resultado o el error. */
-function DeviceAction<T>({
-  label,
-  run,
-  render,
-}: {
-  readonly label: string;
-  readonly run: () => Promise<T>;
-  readonly render: (value: T) => React.ReactNode;
-}): React.JSX.Element {
-  const [state, setState] = useState<ActionState<T>>({ kind: 'idle' });
-  const start = (): void => {
-    setState({ kind: 'working' });
-    run().then(
-      (value) => {
-        setState({ kind: 'done', value });
-      },
-      (error: unknown) => {
-        setState({
-          kind: 'failed',
-          message: error instanceof Error ? error.message : String(error),
-        });
-      },
-    );
+  const open = (): void => {
+    setGate({ kind: 'open' });
   };
-  return (
-    <div className="space-y-3">
-      <button
-        type="button"
-        onClick={start}
-        disabled={state.kind === 'working'}
-        className="min-h-12 w-full rounded-lg bg-emerald-500 px-4 font-semibold text-emerald-950 disabled:opacity-60"
-      >
-        {state.kind === 'working' ? 'Un momento…' : label}
-      </button>
-      {state.kind === 'done' && render(state.value)}
-      {state.kind === 'failed' && (
-        <p role="alert" className="text-red-300">
-          {state.message}
+  switch (gate.kind) {
+    case 'loading':
+      return (
+        <p role="status" className="text-emerald-300">
+          Abriendo la base…
         </p>
-      )}
-    </div>
-  );
-}
-
-function PhotoResult({ photo }: { readonly photo: PhotoCheck }): React.JSX.Element {
-  return (
-    <div className="space-y-1 text-sm">
-      <p className={photo.verified ? 'text-emerald-300' : 'text-red-300'}>
-        {photo.verified
-          ? '✅ Foto guardada y verificada.'
-          : '❌ La foto guardada no coincide con la tomada.'}
-      </p>
-      <p className="break-all font-mono text-xs text-emerald-200">SHA-256: {photo.sha256}</p>
-      <p className="break-all text-xs text-emerald-200">
-        {photo.path} · {Math.round(photo.bytes / 1024)} KB
-      </p>
-    </div>
-  );
-}
-
-const TIME = new Intl.DateTimeFormat('es-CO', {
-  hour: 'numeric',
-  minute: '2-digit',
-  second: '2-digit',
-  timeZone: 'America/Bogota',
-});
-
-function AlarmResult({ alarms }: { readonly alarms: AlarmCheck }): React.JSX.Element {
-  return (
-    <div className="space-y-1 text-sm">
-      <p className="text-emerald-300">
-        ✅ Programadas: {alarms.at.map((when) => TIME.format(when)).join(', ')}.
-      </p>
-      {alarms.warnings.map((warning) => (
-        <p key={warning} className="text-amber-300">
-          ⚠️ {warning}
-        </p>
-      ))}
-    </div>
-  );
-}
-
-/** Lo que hay que ajustar en un Samsung para que las alarmas suenen con la pantalla apagada. */
-function SamsungTips(): React.JSX.Element {
-  return (
-    <details className="mt-4 text-sm text-emerald-100">
-      <summary className="cursor-pointer font-semibold">¿No sonaron? Ajustes del Samsung</summary>
-      <ol className="mt-2 list-decimal space-y-1 pl-5">
-        <li>
-          Ajustes → Aplicaciones → Cuentas Póker → Batería → <b>Sin restricciones</b>.
-        </li>
-        <li>
-          Ajustes → Batería → Límites de uso en segundo plano: que Cuentas Póker <b>no</b> esté en
-          “Aplicaciones en suspensión”.
-        </li>
-        <li>
-          Ajustes → Aplicaciones → Cuentas Póker → Notificaciones: permitidas, y la categoría
-          “Alarmas del torneo” con sonido.
-        </li>
-        <li>
-          Ajustes → Aplicaciones → Cuentas Póker → <b>Alarmas y recordatorios</b>: permitido.
-        </li>
-        <li>
-          Sube el <b>volumen de alarma</b> (el del despertador): las alarmas del torneo usan ese, no
-          el de notificaciones.
-        </li>
-        <li>Que el modo No molestar no esté activo durante la prueba.</li>
-      </ol>
-    </details>
-  );
-}
-
-function SelfTestBody({ state }: { readonly state: State }): React.JSX.Element {
-  switch (state.kind) {
-    case 'running':
-      return <p role="status">Revisando la base de datos…</p>;
+      );
     case 'crashed':
       return (
         <p role="alert" className="text-red-300">
-          No se pudo abrir la base de datos: {state.message}
+          No se pudo abrir la base: {gate.message}
         </p>
       );
-    case 'done': {
-      const failed = state.results.filter((r) => !r.ok).length;
-      return (
-        <>
-          <p role="status" className={failed === 0 ? 'text-emerald-300' : 'text-red-300'}>
-            {failed === 0
-              ? `Todo bien: ${state.results.length} de ${state.results.length} chequeos pasaron.`
-              : `Fallaron ${failed} de ${state.results.length} chequeos.`}
-          </p>
-          <ul className="mt-3 space-y-2 text-sm">
-            {state.results.map((result) => (
-              <li key={result.name} className="flex gap-2">
-                <span aria-hidden="true">{result.ok ? '✅' : '❌'}</span>
-                <span>
-                  {result.name}
-                  {result.detail !== null && (
-                    <span className="block text-red-300">{result.detail}</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      );
-    }
+    case 'create-pin':
+      return <PinSetupScreen hasPin={false} onDone={open} />;
+    case 'change-pin':
+      return <PinSetupScreen hasPin onDone={open} />;
+    case 'locked':
+      return <UnlockScreen onUnlocked={open} />;
+    case 'open':
+      switch (tab) {
+        case 'settings':
+          return (
+            <SettingsScreen
+              onChangePin={() => {
+                setGate({ kind: 'change-pin' });
+              }}
+              onLock={() => {
+                setGate({ kind: 'locked' });
+              }}
+            />
+          );
+        case 'diagnostics':
+          return <DiagnosticsScreen runSelfTest={runSelfTest} device={device} />;
+      }
   }
 }

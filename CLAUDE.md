@@ -51,8 +51,10 @@ Las preguntas de `docs/06` se hacen cuando el hito las necesita. Si no hay respu
 packages/core            Reglas puras: plata, liquidación, cuentas, reloj, ciegas, huella. Sin E/S.
 packages/application     Casos de uso, puertos (repositorios, reloj, ids, PIN) y adaptadores puros.
 packages/storage-sqlite  Repositorios SQLite, migraciones, triggers y respaldo.
-apps/app                 React + Capacitor: pantallas, alarmas y la cámara. `src/native/` es lo único que toca
-                         los plugins; `android/` es el proyecto nativo (se regenera con `cap sync`).
+apps/app                 React + Capacitor: pantallas, alarmas y la cámara. `src/screens/` son las pantallas,
+                         `src/ui.tsx` las piezas compartidas, `src/services.ts` arma las dependencias y
+                         `src/messages.ts` traduce los errores. `src/native/` es lo único que toca los plugins;
+                         `android/` es el proyecto nativo (se regenera con `cap sync`).
 docs/                    La especificación (01–07). Se mantiene al día con el código.
 ```
 
@@ -67,7 +69,8 @@ ESLint lo impone con `no-restricted-imports` (ver `eslint.config.js`).
 - **Errores (DT-004):** los errores del negocio se devuelven como `Result<T, DomainError | AppError>`, con un `code` estable. Los errores de programación (una invariante rota) se lanzan con `throw`.
 - Cada caso de uso corre en una transacción (`UnitOfWork.run`): valida antes de escribir y deja su rastro en `audit_log`. Un error del negocio igual confirma la transacción (por ejemplo, para guardar los intentos fallidos de PIN). Solo una excepción la deshace.
 - Los ids son UUIDv7 y las fechas, ISO UTC. El ranking agrupa por la fecha local de America/Bogota (DT-005).
-- El PIN nunca se guarda ni se audita en claro: se guarda como PBKDF2-SHA256 con sal.
+- El PIN nunca se guarda ni se audita en claro: se guarda como PBKDF2-SHA256 con sal. En la app se calcula con WebCrypto (`WebCryptoPinHasher`), que da el mismo resultado que el de `@noble/hashes`.
+- Las pantallas llaman a los casos de uso con `useDeps()` y muestran los errores con `messageFor`. En la web la base vive en memoria (sql.js); en el celular, en la base nativa `cuentas_poker`.
 - Las pruebas van junto al código (`*.test.ts`). Los ayudantes de prueba van en `src/testing/` y no cuentan para la cobertura.
 - **Cobertura mínima:** `core` 100 %; `application` y `storage-sqlite` 90 %.
 - **Niveles de prueba:**
