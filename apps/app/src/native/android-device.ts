@@ -4,8 +4,11 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { sha256HexOfBytes } from '@poker/core';
 import type { AlarmCheck, DeviceServices, PhotoCheck } from '../device';
 
-/** Canal de las alarmas: importancia máxima, con sonido y vibración, visible en la pantalla bloqueada. */
-const ALARM_CHANNEL = 'alarmas';
+/**
+ * Canal de las alarmas: lo crea MainActivity.java con el volumen de ALARMA y un sonido propio.
+ * No se crea desde aquí porque el plugin solo sabe usar el volumen de notificaciones.
+ */
+const ALARM_CHANNEL = 'alarmas_torneo_v1';
 /** Segundos hasta la primera notificación de prueba: tiempo para apagar la pantalla. */
 const FIRST_ALARM_AFTER_SECONDS = 30;
 const SECONDS_BETWEEN_ALARMS = 10;
@@ -45,16 +48,6 @@ export const androidDevice: DeviceServices = {
   async scheduleTestAlarms(): Promise<AlarmCheck> {
     const permission = await LocalNotifications.requestPermissions();
     if (permission.display !== 'granted') throw new Error('Sin permiso de notificaciones.');
-
-    await LocalNotifications.createChannel({
-      id: ALARM_CHANNEL,
-      name: 'Alarmas del torneo',
-      description: 'Suben las ciegas y otros avisos de la mesa.',
-      importance: 5,
-      visibility: 1,
-      vibration: true,
-      lights: true,
-    });
 
     const start = Date.now() + FIRST_ALARM_AFTER_SECONDS * 1000;
     const at = [0, 1, 2].map((i) => new Date(start + i * SECONDS_BETWEEN_ALARMS * 1000));

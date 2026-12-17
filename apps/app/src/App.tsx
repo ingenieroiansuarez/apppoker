@@ -212,6 +212,10 @@ function SamsungTips(): React.JSX.Element {
         <li>
           Ajustes → Aplicaciones → Cuentas Póker → <b>Alarmas y recordatorios</b>: permitido.
         </li>
+        <li>
+          Sube el <b>volumen de alarma</b> (el del despertador): las alarmas del torneo usan ese, no
+          el de notificaciones.
+        </li>
         <li>Que el modo No molestar no esté activo durante la prueba.</li>
       </ol>
     </details>
