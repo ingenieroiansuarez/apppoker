@@ -22,7 +22,10 @@ Todo esto vive en `packages/core` como funciones puras, con pruebas Vitest. Los 
    Si la suma de fichas finales es 0: error, no se puede liquidar.
 2. **Torneo:** `premio del puesto k = pozo × %k`. Los % deben sumar exactamente 100. Cada puesto pagado debe tener un jugador y no se puede repetir.
    **(v2)** Los % se guardan como enteros en **puntos básicos** (100 % = 10.000), para permitir valores como 33,33 %. No puede haber más puestos pagados que jugadores.
-3. **Gastos:** el total de gastos se divide **por partes iguales** entre los jugadores de la mesa. Si un jugador pagó un gasto de su bolsillo, se le reembolsa ese monto.
+3. **Gastos:** **(2026-12-17) El dueño decidió que los gastos de comida y trago no van en la app** (`06` #13,
+   DT-012). La app no tiene pantalla de gastos y la lista siempre llega vacía; esta regla y los casos con
+   gastos se conservan porque `core` sigue sabiendo liquidarlos, por si un día se activan.
+   El total de gastos se divide **por partes iguales** entre los jugadores de la mesa. Si un jugador pagó un gasto de su bolsillo, se le reembolsa ese monto.
    **(v2)** Cada gasto guarda la **lista de quiénes lo comparten** y se reparte por separado (residuo mayor por gasto). Quién entra en esa lista por defecto es una decisión de negocio (ver `06`, #13); `core` solo reparte entre la lista que recibe.
 4. **Neto de cada jugador:** `neto = premio − su parte de gastos + lo que pagó en gastos`.
    - Neto > 0: la banca le paga.

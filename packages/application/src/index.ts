@@ -12,3 +12,4 @@ export * from './use-cases/sessions';
 export * from './use-cases/settings';
 export * from './use-cases/support';
 export * from './use-cases/transactions';
+export * from './use-cases/queries';

@@ -1,88 +1,165 @@
-import { formatPesos } from '@poker/core';
+import { getSettings, type Dependencies } from '@poker/application';
 import { useEffect, useState } from 'react';
+import { DepsProvider, PhotosProvider } from './deps-context';
+import type { DeviceServices } from './device';
+import type { Photos } from './photos';
+import { DiagnosticsScreen } from './screens/diagnostics-screen';
+import { PinSetupScreen } from './screens/pin-setup-screen';
+import { PlayersScreen } from './screens/players-screen';
+import { SessionsScreen } from './screens/sessions-screen';
+import { SettingsScreen } from './screens/settings-screen';
+import { UnlockScreen } from './screens/unlock-screen';
 import type { CheckResult } from './self-test';
 
 export interface AppProps {
-  /** Corre el autodiagnóstico; se inyecta para poder probar la pantalla sin SQLite. */
+  readonly deps: Dependencies;
+  /** La cámara, la galería y las fotos guardadas. */
+  readonly photos: Photos;
+  /** Corre el autodiagnóstico en bases aparte; se inyecta para probar sin SQLite. */
   readonly runSelfTest: () => Promise<CheckResult[]>;
+  /** La cámara y las alarmas del celular. En la web no hay. */
+  readonly device?: DeviceServices | undefined;
 }
 
-type State =
-  | { readonly kind: 'running' }
-  | { readonly kind: 'done'; readonly results: CheckResult[] }
-  | { readonly kind: 'crashed'; readonly message: string };
+const TABS = [
+  { id: 'sessions', label: 'Mesas' },
+  { id: 'players', label: 'Jugadores' },
+  { id: 'settings', label: 'Ajustes' },
+  { id: 'diagnostics', label: 'Diagnóstico' },
+] as const;
 
-export function App({ runSelfTest }: AppProps): React.JSX.Element {
-  const [state, setState] = useState<State>({ kind: 'running' });
+type TabId = (typeof TABS)[number]['id'];
+
+type Gate =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'crashed'; readonly message: string }
+  | { readonly kind: 'create-pin' }
+  | { readonly kind: 'locked' }
+  | { readonly kind: 'open' }
+  | { readonly kind: 'change-pin' };
+
+/**
+ * La puerta y la navegación: sin PIN de banquero se crea uno; con PIN, la app arranca bloqueada.
+ * Abierta, muestra las pestañas abajo, a la mano del pulgar.
+ */
+export function App({ deps, photos, runSelfTest, device }: AppProps): React.JSX.Element {
+  const [gate, setGate] = useState<Gate>({ kind: 'loading' });
+  const [tab, setTab] = useState<TabId>('sessions');
 
   useEffect(() => {
     let active = true;
-    runSelfTest().then(
-      (results) => {
-        if (active) setState({ kind: 'done', results });
+    getSettings(deps).then(
+      (settings) => {
+        if (active) setGate({ kind: settings.banker.pin === null ? 'create-pin' : 'locked' });
       },
       (error: unknown) => {
-        if (active) setState({ kind: 'crashed', message: String(error) });
+        if (active) setGate({ kind: 'crashed', message: String(error) });
       },
     );
     return () => {
       active = false;
     };
-  }, [runSelfTest]);
+  }, [deps]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 px-4 py-6 text-emerald-50">
-      <header>
-        <h1 className="text-2xl font-bold">Cuentas Póker</h1>
-        <p className="text-sm text-emerald-200">
-          La plata de la noche, clara para todos. Ejemplo de monto: {formatPesos(1_250_000)}
-        </p>
-      </header>
-
-      <section aria-labelledby="autodiagnostico" className="rounded-xl bg-emerald-900 p-4">
-        <h2 id="autodiagnostico" className="mb-3 text-lg font-semibold">
-          Autodiagnóstico
-        </h2>
-        <SelfTestBody state={state} />
-      </section>
-    </main>
+    <DepsProvider value={deps}>
+      <PhotosProvider value={photos}>
+        <div className="mx-auto flex min-h-dvh max-w-md flex-col text-emerald-50">
+          <header className="px-4 pt-6 pb-2">
+            <h1 className="text-2xl font-bold">Cuentas Póker</h1>
+          </header>
+          <main className="flex-1 px-4 pb-28">
+            <Body
+              gate={gate}
+              setGate={setGate}
+              tab={tab}
+              runSelfTest={runSelfTest}
+              device={device}
+            />
+          </main>
+          {gate.kind === 'open' ? (
+            <nav
+              aria-label="Secciones"
+              className="fixed inset-x-0 bottom-0 border-t border-emerald-800 bg-emerald-950 pb-[env(safe-area-inset-bottom)]"
+            >
+              <ul className="mx-auto flex max-w-md">
+                {TABS.map((item) => (
+                  <li key={item.id} className="flex-1">
+                    <button
+                      type="button"
+                      aria-current={tab === item.id ? 'page' : undefined}
+                      onClick={() => {
+                        setTab(item.id);
+                      }}
+                      className={`min-h-14 w-full px-1 text-[13px] font-semibold ${tab === item.id ? 'text-emerald-300' : 'text-emerald-500'}`}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+        </div>
+      </PhotosProvider>
+    </DepsProvider>
   );
 }
 
-function SelfTestBody({ state }: { readonly state: State }): React.JSX.Element {
-  switch (state.kind) {
-    case 'running':
-      return <p role="status">Revisando la base de datos…</p>;
+function Body({
+  gate,
+  setGate,
+  tab,
+  runSelfTest,
+  device,
+}: {
+  readonly gate: Gate;
+  readonly setGate: (gate: Gate) => void;
+  readonly tab: TabId;
+  readonly runSelfTest: () => Promise<CheckResult[]>;
+  readonly device: DeviceServices | undefined;
+}): React.JSX.Element {
+  const open = (): void => {
+    setGate({ kind: 'open' });
+  };
+  switch (gate.kind) {
+    case 'loading':
+      return (
+        <p role="status" className="text-emerald-300">
+          Abriendo la base…
+        </p>
+      );
     case 'crashed':
       return (
         <p role="alert" className="text-red-300">
-          No se pudo abrir la base de datos: {state.message}
+          No se pudo abrir la base: {gate.message}
         </p>
       );
-    case 'done': {
-      const failed = state.results.filter((r) => !r.ok).length;
-      return (
-        <>
-          <p role="status" className={failed === 0 ? 'text-emerald-300' : 'text-red-300'}>
-            {failed === 0
-              ? `Todo bien: ${state.results.length} de ${state.results.length} chequeos pasaron.`
-              : `Fallaron ${failed} de ${state.results.length} chequeos.`}
-          </p>
-          <ul className="mt-3 space-y-2 text-sm">
-            {state.results.map((result) => (
-              <li key={result.name} className="flex gap-2">
-                <span aria-hidden="true">{result.ok ? '✅' : '❌'}</span>
-                <span>
-                  {result.name}
-                  {result.detail !== null && (
-                    <span className="block text-red-300">{result.detail}</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      );
-    }
+    case 'create-pin':
+      return <PinSetupScreen hasPin={false} onDone={open} />;
+    case 'change-pin':
+      return <PinSetupScreen hasPin onDone={open} />;
+    case 'locked':
+      return <UnlockScreen onUnlocked={open} />;
+    case 'open':
+      switch (tab) {
+        case 'sessions':
+          return <SessionsScreen />;
+        case 'players':
+          return <PlayersScreen />;
+        case 'settings':
+          return (
+            <SettingsScreen
+              onChangePin={() => {
+                setGate({ kind: 'change-pin' });
+              }}
+              onLock={() => {
+                setGate({ kind: 'locked' });
+              }}
+            />
+          );
+        case 'diagnostics':
+          return <DiagnosticsScreen runSelfTest={runSelfTest} device={device} />;
+      }
   }
 }
