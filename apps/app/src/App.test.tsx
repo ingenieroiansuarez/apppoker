@@ -2,7 +2,7 @@ import { getSettings, setBankerPin, type Dependencies } from '@poker/application
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { testDeps } from './testing/test-deps';
+import { testDeps, testPhotos } from './testing/test-deps';
 
 afterEach(cleanup);
 
@@ -14,7 +14,7 @@ function typePin(pin: string): void {
 
 async function renderApp(deps?: Dependencies): Promise<Dependencies> {
   const ready = deps ?? (await testDeps());
-  render(<App deps={ready} runSelfTest={pending} />);
+  render(<App deps={ready} photos={testPhotos()} runSelfTest={pending} />);
   return ready;
 }
 
@@ -159,7 +159,7 @@ describe('si la base no abre', () => {
       ...deps,
       uow: { run: () => Promise.reject(new Error('disco lleno')) },
     };
-    render(<App deps={broken} runSelfTest={pending} />);
+    render(<App deps={broken} photos={testPhotos()} runSelfTest={pending} />);
     expect((await screen.findByRole('alert')).textContent).toContain('disco lleno');
   });
 });
