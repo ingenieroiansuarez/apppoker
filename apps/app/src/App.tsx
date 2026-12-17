@@ -13,6 +13,7 @@ import { ChipMark, Icon, Splash, splashSeenBefore, type IconName } from './brand
 import { ContactsProvider, type ContactPicker } from './contacts';
 import { DepsProvider, PhotosProvider } from './deps-context';
 import { HandOverModeProvider } from './hand-over-mode';
+import { ScreenAwakeProvider, type ScreenAwake } from './keep-awake';
 import { BACK_LEVEL, useBackHandler } from './back-button';
 import { useScreenChange } from './screen-change';
 import type { DeviceServices } from './device';
@@ -35,6 +36,8 @@ export interface AppProps {
   readonly device?: DeviceServices | undefined;
   /** Los contactos del celular para llenar los jugadores. En la web no hay. */
   readonly contacts?: ContactPicker | null;
+  /** Pantalla encendida con una mesa abierta; en la web, null. */
+  readonly screenAwake?: ScreenAwake | null;
   /** Dónde quedan los respaldos. En el celular, Documentos/CuentasPoker; en la web, descargas. */
   readonly backupFiles?: BackupFiles;
   readonly backupMemory?: BackupMemory;
@@ -72,6 +75,7 @@ export function App({
   runSelfTest,
   device,
   contacts = null,
+  screenAwake = null,
   backupFiles = webBackupFiles,
   backupMemory = localMemory,
   showSplash = false,
@@ -164,69 +168,71 @@ export function App({
         <DepsProvider value={deps}>
           <PhotosProvider value={photos}>
             <ContactsProvider value={contacts}>
-              <HandOverModeProvider value={holdHandOver}>
-                <div className="mx-auto flex min-h-dvh max-w-md flex-col">
-                  <header className="flex items-center gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-3">
-                    <ChipMark size={36} />
-                    <h1 className="font-display text-xl font-extrabold tracking-tight text-ivory-50">
-                      Cuentas <span className="text-chip-400">Póker</span>
-                    </h1>
-                  </header>
-                  <main className="flex-1 px-4 pb-32">
-                    <Body
-                      gate={gate}
-                      setGate={setGate}
-                      tab={tab}
-                      runSelfTest={runSelfTest}
-                      device={device}
+              <ScreenAwakeProvider value={screenAwake}>
+                <HandOverModeProvider value={holdHandOver}>
+                  <div className="mx-auto flex min-h-dvh max-w-md flex-col">
+                    <header className="flex items-center gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-3">
+                      <ChipMark size={36} />
+                      <h1 className="font-display text-xl font-extrabold tracking-tight text-ivory-50">
+                        Cuentas <span className="text-chip-400">Póker</span>
+                      </h1>
+                    </header>
+                    <main className="flex-1 px-4 pb-32">
+                      <Body
+                        gate={gate}
+                        setGate={setGate}
+                        tab={tab}
+                        runSelfTest={runSelfTest}
+                        device={device}
+                      />
+                    </main>
+                    {gate.kind === 'open' && handOverHolds === 0 ? (
+                      <nav
+                        aria-label="Secciones"
+                        className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                      >
+                        <ul className="mx-auto flex max-w-md rounded-3xl border border-white/[0.07] bg-ink-900/90 p-1.5 shadow-[0_-10px_40px_-10px_rgb(0_0_0/0.9)] backdrop-blur-md">
+                          {TABS.map((item) => {
+                            const current = tab === item.id;
+                            return (
+                              <li key={item.id} className="flex-1">
+                                <button
+                                  type="button"
+                                  aria-current={current ? 'page' : undefined}
+                                  onClick={() => {
+                                    setTab(item.id);
+                                  }}
+                                  className={`relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[0.6875rem] font-bold transition-colors ${current ? 'text-ivory-50' : 'text-ink-400'}`}
+                                >
+                                  {current ? (
+                                    <motion.span
+                                      layoutId="tab-indicator"
+                                      className="absolute inset-0 rounded-2xl bg-gradient-to-b from-chip-600 to-chip-700 shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]"
+                                      transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                                    />
+                                  ) : null}
+                                  <span className="relative">
+                                    <Icon name={item.icon} size={22} />
+                                  </span>
+                                  <span className="relative">{item.label}</span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </nav>
+                    ) : null}
+                  </div>
+                  {splash ? (
+                    <Splash
+                      short={shortSplash}
+                      onDone={() => {
+                        setSplash(false);
+                      }}
                     />
-                  </main>
-                  {gate.kind === 'open' && handOverHolds === 0 ? (
-                    <nav
-                      aria-label="Secciones"
-                      className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-                    >
-                      <ul className="mx-auto flex max-w-md rounded-3xl border border-white/[0.07] bg-ink-900/90 p-1.5 shadow-[0_-10px_40px_-10px_rgb(0_0_0/0.9)] backdrop-blur-md">
-                        {TABS.map((item) => {
-                          const current = tab === item.id;
-                          return (
-                            <li key={item.id} className="flex-1">
-                              <button
-                                type="button"
-                                aria-current={current ? 'page' : undefined}
-                                onClick={() => {
-                                  setTab(item.id);
-                                }}
-                                className={`relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[0.6875rem] font-bold transition-colors ${current ? 'text-ivory-50' : 'text-ink-400'}`}
-                              >
-                                {current ? (
-                                  <motion.span
-                                    layoutId="tab-indicator"
-                                    className="absolute inset-0 rounded-2xl bg-gradient-to-b from-chip-600 to-chip-700 shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]"
-                                    transition={{ type: 'spring', stiffness: 520, damping: 38 }}
-                                  />
-                                ) : null}
-                                <span className="relative">
-                                  <Icon name={item.icon} size={22} />
-                                </span>
-                                <span className="relative">{item.label}</span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </nav>
                   ) : null}
-                </div>
-                {splash ? (
-                  <Splash
-                    short={shortSplash}
-                    onDone={() => {
-                      setSplash(false);
-                    }}
-                  />
-                ) : null}
-              </HandOverModeProvider>
+                </HandOverModeProvider>
+              </ScreenAwakeProvider>
             </ContactsProvider>
           </PhotosProvider>
         </DepsProvider>

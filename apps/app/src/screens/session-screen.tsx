@@ -30,6 +30,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '../brand';
 import { useContacts } from '../contacts';
 import { BACK_LEVEL, useBackHandler } from '../back-button';
+import { useKeepAwake } from '../keep-awake';
 import { tapsHeld, useScreenChange } from '../screen-change';
 import { useDeps } from '../deps-context';
 import {
@@ -116,6 +117,7 @@ export function SessionScreen({
     setNotice(null);
   }, []);
   const [accounts, setAccounts] = useState<BankAccounts | null>(null);
+  useKeepAwake(view?.session.status === 'open');
   useEffect(() => {
     let active = true;
     void getSettings(deps).then((settings) => {
