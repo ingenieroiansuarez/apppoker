@@ -163,6 +163,18 @@ export function sqliteRepositories(db: SqlDriver): Repositories {
           [sessionId],
           toTransaction,
         ),
+      listByPlayer: (playerId) =>
+        many(
+          'SELECT * FROM transactions WHERE player_id = ? ORDER BY rowid',
+          [playerId],
+          toTransaction,
+        ),
+      listByPhoto: (photo) =>
+        many(
+          'SELECT * FROM transactions WHERE photo_sha256 = ? ORDER BY rowid',
+          [photo],
+          toTransaction,
+        ),
       insert: (t) =>
         db.run(
           `INSERT INTO transactions (session_id, player_id, kind, amount, chips, method, photo_sha256,

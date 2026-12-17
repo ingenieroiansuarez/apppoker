@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTestDependencies, expectErr, unwrap } from '../testing';
+import { setBankerPin } from './settings';
 import {
   createPlayer,
   listPlayers,
@@ -90,7 +91,8 @@ describe('jugadores', () => {
     await deps.uow.run((repos) =>
       repos.players.update({ ...player, failedAttempts: 7, lockedUntil: deps.clock.now() + 1 }),
     );
-    unwrap(await resetPlayerPin(deps, { playerId: player.id, newPin: '4321' }));
+    await setBankerPin(deps, { newPin: '9999', currentPin: null });
+    unwrap(await resetPlayerPin(deps, { playerId: player.id, newPin: '4321', bankerPin: '9999' }));
     const [stored] = await listPlayers(deps);
     expect(stored).toMatchObject({ failedAttempts: 0, lockedUntil: null });
     expect(stored?.pin).toEqual(await deps.pins.hash('4321'));
@@ -100,8 +102,26 @@ describe('jugadores', () => {
 
   it('no reinicia el PIN de quien no existe ni acepta un PIN inválido', async () => {
     const deps = createTestDependencies();
-    expectErr(await resetPlayerPin(deps, { playerId: 'x', newPin: '1234' }), 'NOT_FOUND');
+    await setBankerPin(deps, { newPin: '9999', currentPin: null });
+    const reset = (playerId: string, newPin: string, bankerPin = '9999') =>
+      resetPlayerPin(deps, { playerId, newPin, bankerPin });
+    expectErr(await reset('x', '1234'), 'NOT_FOUND');
     const player = unwrap(await createPlayer(deps, { name: 'Ana', phone: null, pin: '1234' }));
-    expectErr(await resetPlayerPin(deps, { playerId: player.id, newPin: 'abcd' }), 'PIN_FORMAT');
+    expectErr(await reset(player.id, 'abcd'), 'PIN_FORMAT');
+  });
+
+  it('reiniciar el PIN de un jugador pide el PIN del banquero', async () => {
+    const deps = createTestDependencies();
+    await setBankerPin(deps, { newPin: '9999', currentPin: null });
+    const player = unwrap(await createPlayer(deps, { name: 'Ana', phone: null, pin: '1234' }));
+    expectErr(
+      await resetPlayerPin(deps, { playerId: player.id, newPin: '4321', bankerPin: '1234' }),
+      'PIN_INVALID',
+    );
+    const [stored] = await listPlayers(deps);
+    expect(stored?.pin).toEqual(await deps.pins.hash('1234'));
+    // El intento fallido cuenta para el bloqueo del banquero.
+    const settings = await deps.uow.run((repos) => repos.settings.get());
+    expect(settings.banker.failedAttempts).toBe(1);
   });
 });

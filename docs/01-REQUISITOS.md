@@ -50,6 +50,12 @@ Por mesa se configura: valor y fichas de la entrada, de la recompra y del add-on
 - **Excepción (2026-12-17): mesa sencilla.** Los jugadores son números (solo esa noche) y el banquero
   autoriza cada movimiento al registrarlo, sin foto ni PIN (ver `03`, "Mesa sencilla").
 - **Regla de bloqueo:** mientras un jugador tenga un movimiento sin autorizar, aparece **BLOQUEADO** y no puede seguir jugando.
+- **(2026-12-17) El celular en manos del jugador.** Mientras el jugador tiene el celular para poner su
+  PIN, la app solo le muestra eso: sin pestañas ni botones del banquero. Para seguir, el banquero pone
+  **su** PIN ("Devuélvele el celular a la banca") y solo entonces aparece "Autorizar". Así el jugador no
+  puede autorizarse solo ni entrar a otras pantallas.
+- **(2026-12-17) Acciones del banquero con su PIN:** reiniciar el PIN de un jugador pide el PIN del
+  banquero. La app se bloquea sola cuando se va al fondo por más de un minuto.
 - **No se fía.** Toda recarga se paga en el momento.
 - El banquero puede **rechazar** un movimiento con un motivo (queda registrado, no se borra).
 

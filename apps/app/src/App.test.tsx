@@ -1,7 +1,7 @@
-import { getSettings, setBankerPin, type Dependencies } from '@poker/application';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createPlayer, getSettings, setBankerPin, type Dependencies } from '@poker/application';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App, CrashScreen } from './App';
+import { App, AUTO_LOCK_MS, CrashScreen } from './App';
 import { testDeps, testPhotos } from './testing/test-deps';
 
 afterEach(cleanup);
@@ -180,5 +180,57 @@ describe('si una pantalla falla', () => {
     expect(screen.getByRole('heading', { name: 'Algo salió mal' })).toBeDefined();
     expect(screen.getByRole('alert').textContent).toBe('se dañó algo');
     expect(screen.getByText(/Documentos\/CuentasPoker/)).toBeDefined();
+  });
+});
+
+describe('bloqueo solo', () => {
+  function setVisibility(state: 'hidden' | 'visible'): void {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  it('si la app pasa más de un minuto en el fondo, pide otra vez el PIN', async () => {
+    const now = vi.spyOn(Date, 'now');
+    try {
+      await openApp();
+      now.mockReturnValue(1_000_000);
+      setVisibility('hidden');
+      now.mockReturnValue(1_000_000 + 30_000);
+      setVisibility('visible');
+      expect(screen.getByRole('navigation', { name: 'Secciones' })).toBeDefined();
+
+      setVisibility('hidden');
+      now.mockReturnValue(1_000_000 + 30_000 + AUTO_LOCK_MS + 1);
+      setVisibility('visible');
+      expect(await screen.findByText('Escribe tu PIN de banquero')).toBeDefined();
+      expect(screen.queryByRole('navigation')).toBeNull();
+    } finally {
+      now.mockRestore();
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'visible',
+      });
+    }
+  });
+});
+
+describe('el celular en manos del jugador', () => {
+  it('mientras el jugador tiene el celular no hay pestañas', async () => {
+    const deps = await testDeps();
+    await setBankerPin(deps, { newPin: '2580', currentPin: null });
+    await createPlayer(deps, { name: 'Ana', phone: null, pin: '1111' });
+    await renderApp(deps);
+    await screen.findByText('Escribe tu PIN de banquero');
+    typePin('2580');
+    fireEvent.click(await screen.findByRole('button', { name: 'Jugadores' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Ana/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reiniciar su PIN' }));
+    typePin('2580');
+    expect(await screen.findByText('Pásale el celular a Ana')).toBeDefined();
+    await waitFor(() => {
+      expect(screen.queryByRole('navigation')).toBeNull();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(await screen.findByRole('navigation', { name: 'Secciones' })).toBeDefined();
   });
 });

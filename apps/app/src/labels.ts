@@ -63,3 +63,6 @@ const DATE = new Intl.DateTimeFormat('es-CO', {
 
 /** Fecha y hora en Colombia, por ejemplo "jue, 17 dic, 7:30 p. m.". */
 export const formatWhen = (epochMs: number): string => DATE.format(epochMs);
+
+/** Cierra una frase con punto sin duplicarlo ("9:15 p. m." no queda "p. m.."). */
+export const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
