@@ -442,7 +442,14 @@ export function SessionScreen({
                   }}
                   className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-white/[0.06] bg-ink-850 px-3 py-2 text-left transition-transform enabled:active:scale-[0.98]"
                 >
-                  <span className="w-4 text-center text-xs font-bold text-ink-400 tabular">
+                  {/* Si el nombre ya es "Jugador N", el número solo lo oye TalkBack: la ficha lo muestra. */}
+                  <span
+                    className={
+                      simple && p.player.name === numberedName(p.seat.seat)
+                        ? 'sr-only'
+                        : 'w-4 text-center text-xs font-bold text-ink-400 tabular'
+                    }
+                  >
                     {p.seat.seat}
                   </span>
                   <ChipAvatar

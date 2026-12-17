@@ -86,40 +86,68 @@ export function SessionsScreen(): React.JSX.Element {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="felt animate-rise relative overflow-hidden rounded-[2rem] border border-felt-500/25 p-5">
-        <ChipMark
-          size={120}
-          className="pointer-events-none absolute -top-6 -right-8 rotate-12 opacity-90 drop-shadow-[0_18px_24px_rgb(0_0_0/0.6)]"
-        />
-        <p className="text-xs font-bold tracking-wide text-felt-300">Mesas abiertas</p>
-        <p className="font-display text-5xl font-extrabold text-ivory-50 tabular">
-          {current.length}
-        </p>
-        <p className="mt-1 mb-4 max-w-[13rem] text-sm text-ivory-300">
-          La plata de la noche, clara y sin discusiones.
-        </p>
-        <Button
-          variant="brand"
-          icon="plus"
-          onClick={() => {
-            setView({ kind: 'new' });
-          }}
-        >
-          Nueva mesa libre
-        </Button>
-      </div>
-      <Section title="Esta noche">
-        {current.length === 0 ? (
-          <p className="text-sm text-ink-400">No hay mesas abiertas.</p>
-        ) : (
-          <SessionRows
-            sessions={current}
-            onOpen={(sessionId) => {
-              setView({ kind: 'session', sessionId });
-            }}
-          />
-        )}
-      </Section>
+      {current.length === 0 ? (
+        // Sin mesas: el paño vacío espera la primera ficha (pulido 17-dic-2026).
+        <div className="animate-rise surface flex flex-col items-center gap-3 px-5 pt-7 pb-5 text-center">
+          <div className="felt relative grid h-32 w-48 place-items-center rounded-[50%] shadow-[0_0_0_5px_rgb(10_10_11),0_0_0_7px_rgb(184_19_34/0.7),inset_0_0_30px_rgb(0_0_0/0.6)]">
+            <div className="pointer-events-none absolute inset-[9%] rounded-[50%] border border-dashed border-ivory-100/25" />
+            <ChipMark size={64} className="splash-chip drop-shadow-[0_12px_16px_rgb(0_0_0/0.6)]" />
+          </div>
+          <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-ivory-50">
+            Esta noche
+          </h2>
+          <p className="text-sm text-ink-300">No hay mesas abiertas.</p>
+          <p className="max-w-[16rem] text-sm text-ivory-300">
+            Abre una para anotar entradas y recargas. La plata de la noche, clara y sin discusiones.
+          </p>
+          <div className="mt-2 w-full">
+            <Button
+              variant="brand"
+              size="lg"
+              icon="plus"
+              onClick={() => {
+                setView({ kind: 'new' });
+              }}
+            >
+              Nueva mesa libre
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="felt animate-rise relative overflow-hidden rounded-[2rem] border border-felt-500/25 p-5">
+            <ChipMark
+              size={120}
+              className="pointer-events-none absolute -top-6 -right-8 rotate-12 opacity-90 drop-shadow-[0_18px_24px_rgb(0_0_0/0.6)]"
+            />
+            <p className="text-xs font-bold tracking-wide text-felt-300">Mesas abiertas</p>
+            <p className="font-display text-5xl font-extrabold text-ivory-50 tabular">
+              {current.length}
+            </p>
+            <p className="mt-1 mb-4 max-w-[13rem] text-sm text-ivory-300">
+              La plata de la noche, clara y sin discusiones.
+            </p>
+            <Button
+              variant="brand"
+              size="lg"
+              icon="plus"
+              onClick={() => {
+                setView({ kind: 'new' });
+              }}
+            >
+              Nueva mesa libre
+            </Button>
+          </div>
+          <Section title="Esta noche">
+            <SessionRows
+              sessions={current}
+              onOpen={(sessionId) => {
+                setView({ kind: 'session', sessionId });
+              }}
+            />
+          </Section>
+        </>
+      )}
       {past.length === 0 ? null : (
         <Section title="Anteriores">
           <SessionRows
@@ -143,8 +171,12 @@ function SessionRows({
 }): React.JSX.Element {
   return (
     <ul className="flex flex-col gap-2">
-      {sessions.map(({ session, playerCount, pot }) => (
-        <li key={session.id}>
+      {sessions.map(({ session, playerCount, pot }, index) => (
+        <li
+          key={session.id}
+          className="animate-rise"
+          style={{ animationDelay: `${String(Math.min(index, 8) * 35)}ms` }}
+        >
           <button
             type="button"
             onClick={() => {

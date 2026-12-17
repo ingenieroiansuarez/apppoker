@@ -235,3 +235,16 @@ El dueño pidió adelantar H4 y tenerlo también en la mesa sencilla.
 | Alarmas | `src/blind-alarms.ts` arma los textos con `upcomingAlarms` de `core`; `src/native/android-blind-alarms.ts` cancela las anteriores (ids 7000+) y programa todas las que faltan en cada cambio, con el canal de alarma (DT-010). Pausado o sin arrancar, no queda ninguna. Sin permiso de alarmas exactas se programan inexactas y la pantalla ofrece "Permitir alarmas a tiempo" (DT-017). |
 | Límites | Las alarmas son de un solo reloj a la vez (el último que se tocó). La alarma suena una vez; que repita hasta apagarla queda pendiente (DT-010). Las plantillas guardadas (`blind_structures`) quedan pendientes. |
 
+
+## DT-019 — Botones ficha, movimiento y vibración (2026-12-17)
+
+Pedido del dueño: "una super mejora en UI/UX, animaciones y botones hermosos". Detalle en `DESIGN.md`
+y `.design/decisiones.md`.
+
+| Pieza | Decisión |
+|---|---|
+| Botones | CSS puro (`.btn-chip` en `index.css`): canto y cara, presión con `transform`. Sin JavaScript por toque, para que el WebView no tire cuadros. |
+| Movimiento | `motion` (ya estaba). Los paneles de la mesa solo animan la entrada: sin `AnimatePresence` de salida, nunca hay dos pantallas a la vez (las pruebas y TalkBack ven una sola). Los tokens van en `src/motion-tokens.ts`. |
+| Vibración | `@capacitor/haptics` 9.0.0 (compatible con Capacitor 9). `src/haptics.ts` no hace nada en la web y limita a una cada 50 ms; `main.tsx` registra `src/native/android-haptics.ts` en el celular. |
+| Alarma de prueba | `BlindAlarms.test()` programa una sola alarma a 5 s con el id 7999, fuera de los del reloj (7000–7119): no toca las que ya estaban. |
+| Pausa desde la mesa | La tarjeta del reloj llama a `runClock` y vuelve a programar las alarmas, igual que la pantalla del reloj. |
