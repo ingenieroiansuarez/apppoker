@@ -492,6 +492,30 @@ export function seatPosition(index: number, count: number): { left: string; top:
   return { left: `${left.toFixed(2)}%`, top: `${top.toFixed(2)}%` };
 }
 
+/** Tamaño de cada puesto según cuántos hay, para que 20 no se encimen alrededor del óvalo. */
+export function seatSize(count: number): { readonly avatar: number; readonly showName: boolean } {
+  if (count <= 8) return { avatar: 44, showName: true };
+  if (count <= 12) return { avatar: 36, showName: true };
+  return { avatar: 30, showName: false };
+}
+
+/**
+ * Lo que dice debajo de la ficha. En la mesa sencilla el número no se pierde al ponerle nombre:
+ * "4 · Pacho". Un "Jugador 4" sin nombre ya muestra el 4 en la ficha.
+ */
+export function seatLabel(name: string, seat: number, simple: boolean): string {
+  if (!simple) return name;
+  return name === numberedName(seat) ? String(seat) : `${String(seat)} · ${name}`;
+}
+
+/** El pozo achica la letra con montos largos para no salirse del paño. */
+export function potTextClass(pot: number): string {
+  const length = formatPesos(pot).length;
+  if (length > 12) return 'text-2xl';
+  if (length > 9) return 'text-3xl';
+  return 'text-4xl';
+}
+
 /**
  * La mesa de paño: el pozo en el centro y los jugadores como fichas alrededor del riel. Los puestos
  * son un atajo para el dedo; la lista de jugadores de abajo es la versión accesible.
@@ -504,10 +528,11 @@ function PokerTable({
   readonly onSeat: ((playerId: string) => void) | undefined;
 }): React.JSX.Element {
   const count = view.players.length;
+  const size = seatSize(count);
   return (
     <section
       aria-label="La mesa"
-      className="animate-rise relative mx-auto aspect-[4/5] w-full max-w-sm"
+      className="animate-rise relative mx-auto aspect-[4/5] w-full max-w-sm [@media(max-height:560px)]:aspect-[16/9] [@media(max-height:560px)]:max-w-none"
     >
       {/* El riel negro con un filo rojo, y el paño adentro. */}
       <div className="absolute inset-[9%] rounded-[50%] bg-gradient-to-b from-ink-700 to-ink-950 p-[3.5%] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.9),inset_0_2px_0_rgb(255_255_255/0.08)] ring-1 ring-chip-600/60">
@@ -520,7 +545,7 @@ function PokerTable({
           <Money
             as="p"
             value={view.pot}
-            className="font-display text-4xl font-extrabold text-ivory-50 drop-shadow-[0_2px_8px_rgb(0_0_0/0.5)]"
+            className={`font-display ${potTextClass(view.pot)} max-w-[85%] text-center font-extrabold break-all text-ivory-50 drop-shadow-[0_2px_8px_rgb(0_0_0/0.5)]`}
           />
           <p className="max-w-[10rem] text-center text-[11px] leading-snug text-ivory-300">
             En la mesa (autorizado). Cuota de la casa: {formatPesos(view.session.houseFee)}.
@@ -544,19 +569,26 @@ function PokerTable({
                 onClick={() => {
                   onSeat?.(p.player.id);
                 }}
-                className="flex w-16 flex-col items-center gap-0.5 transition-transform enabled:active:scale-90"
+                className={`flex ${size.showName ? 'w-16' : 'w-9'} flex-col items-center gap-0.5 transition-transform enabled:active:scale-90`}
               >
                 <span className="relative">
-                  <ChipAvatar name={p.player.name} size={44} blocked={p.blocked} faded={left} />
+                  <ChipAvatar
+                    name={p.player.name}
+                    size={size.avatar}
+                    blocked={p.blocked}
+                    faded={left}
+                  />
                   {p.blocked ? (
                     <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-chip-500 text-[10px] font-black text-ivory-50 ring-2 ring-ink-950">
                       !
                     </span>
                   ) : null}
                 </span>
-                <span className="max-w-full truncate rounded-full bg-ink-950/80 px-1.5 text-[11px] font-bold text-ivory-100">
-                  {p.player.name}
-                </span>
+                {size.showName ? (
+                  <span className="max-w-full truncate rounded-full bg-ink-950/80 px-1.5 text-[0.6875rem] font-bold text-ivory-100">
+                    {seatLabel(p.player.name, p.seat.seat, view.session.simple)}
+                  </span>
+                ) : null}
               </button>
             </li>
           );
