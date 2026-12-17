@@ -1,10 +1,13 @@
 import { formatPesos } from '@poker/core';
 import { useEffect, useState } from 'react';
+import type { AlarmCheck, DeviceServices, PhotoCheck } from './device';
 import type { CheckResult } from './self-test';
 
 export interface AppProps {
   /** Corre el autodiagnóstico; se inyecta para poder probar la pantalla sin SQLite. */
   readonly runSelfTest: () => Promise<CheckResult[]>;
+  /** La cámara y las alarmas del celular. En la web no hay. */
+  readonly device?: DeviceServices | undefined;
 }
 
 type State =
@@ -12,7 +15,7 @@ type State =
   | { readonly kind: 'done'; readonly results: CheckResult[] }
   | { readonly kind: 'crashed'; readonly message: string };
 
-export function App({ runSelfTest }: AppProps): React.JSX.Element {
+export function App({ runSelfTest, device }: AppProps): React.JSX.Element {
   const [state, setState] = useState<State>({ kind: 'running' });
 
   useEffect(() => {
@@ -39,13 +42,179 @@ export function App({ runSelfTest }: AppProps): React.JSX.Element {
         </p>
       </header>
 
-      <section aria-labelledby="autodiagnostico" className="rounded-xl bg-emerald-900 p-4">
-        <h2 id="autodiagnostico" className="mb-3 text-lg font-semibold">
-          Autodiagnóstico
-        </h2>
+      <Card id="autodiagnostico" title="Autodiagnóstico">
         <SelfTestBody state={state} />
-      </section>
+      </Card>
+
+      <Card id="foto" title="Foto">
+        {device === undefined ? (
+          <OnlyOnPhone />
+        ) : (
+          <DeviceAction
+            label="Tomar foto de prueba"
+            run={() => device.takeAndStorePhoto()}
+            render={(photo) => <PhotoResult photo={photo} />}
+          />
+        )}
+      </Card>
+
+      <Card id="alarmas" title="Alarmas">
+        {device === undefined ? (
+          <OnlyOnPhone />
+        ) : (
+          <>
+            <p className="mb-3 text-sm text-emerald-200">
+              Programa tres notificaciones seguidas, la primera en 30 segundos. Apaga la pantalla y
+              espera: deben sonar las tres.
+            </p>
+            <DeviceAction
+              label="Programar 3 alarmas"
+              run={() => device.scheduleTestAlarms()}
+              render={(alarms) => <AlarmResult alarms={alarms} />}
+            />
+            <SamsungTips />
+          </>
+        )}
+      </Card>
     </main>
+  );
+}
+
+function Card({
+  id,
+  title,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <section aria-labelledby={id} className="rounded-xl bg-emerald-900 p-4">
+      <h2 id={id} className="mb-3 text-lg font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function OnlyOnPhone(): React.JSX.Element {
+  return <p className="text-sm text-emerald-200">Solo en el celular.</p>;
+}
+
+type ActionState<T> =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'working' }
+  | { readonly kind: 'done'; readonly value: T }
+  | { readonly kind: 'failed'; readonly message: string };
+
+/** Un botón que corre algo del celular y muestra el resultado o el error. */
+function DeviceAction<T>({
+  label,
+  run,
+  render,
+}: {
+  readonly label: string;
+  readonly run: () => Promise<T>;
+  readonly render: (value: T) => React.ReactNode;
+}): React.JSX.Element {
+  const [state, setState] = useState<ActionState<T>>({ kind: 'idle' });
+  const start = (): void => {
+    setState({ kind: 'working' });
+    run().then(
+      (value) => {
+        setState({ kind: 'done', value });
+      },
+      (error: unknown) => {
+        setState({
+          kind: 'failed',
+          message: error instanceof Error ? error.message : String(error),
+        });
+      },
+    );
+  };
+  return (
+    <div className="space-y-3">
+      <button
+        type="button"
+        onClick={start}
+        disabled={state.kind === 'working'}
+        className="min-h-12 w-full rounded-lg bg-emerald-500 px-4 font-semibold text-emerald-950 disabled:opacity-60"
+      >
+        {state.kind === 'working' ? 'Un momento…' : label}
+      </button>
+      {state.kind === 'done' && render(state.value)}
+      {state.kind === 'failed' && (
+        <p role="alert" className="text-red-300">
+          {state.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PhotoResult({ photo }: { readonly photo: PhotoCheck }): React.JSX.Element {
+  return (
+    <div className="space-y-1 text-sm">
+      <p className={photo.verified ? 'text-emerald-300' : 'text-red-300'}>
+        {photo.verified
+          ? '✅ Foto guardada y verificada.'
+          : '❌ La foto guardada no coincide con la tomada.'}
+      </p>
+      <p className="break-all font-mono text-xs text-emerald-200">SHA-256: {photo.sha256}</p>
+      <p className="text-xs text-emerald-200">
+        {photo.path} · {Math.round(photo.bytes / 1024)} KB
+      </p>
+    </div>
+  );
+}
+
+const TIME = new Intl.DateTimeFormat('es-CO', {
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  timeZone: 'America/Bogota',
+});
+
+function AlarmResult({ alarms }: { readonly alarms: AlarmCheck }): React.JSX.Element {
+  return (
+    <div className="space-y-1 text-sm">
+      <p className="text-emerald-300">
+        ✅ Programadas: {alarms.at.map((when) => TIME.format(when)).join(', ')}.
+      </p>
+      {alarms.warnings.map((warning) => (
+        <p key={warning} className="text-amber-300">
+          ⚠️ {warning}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** Lo que hay que ajustar en un Samsung para que las alarmas suenen con la pantalla apagada. */
+function SamsungTips(): React.JSX.Element {
+  return (
+    <details className="mt-4 text-sm text-emerald-100">
+      <summary className="cursor-pointer font-semibold">¿No sonaron? Ajustes del Samsung</summary>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        <li>
+          Ajustes → Aplicaciones → Cuentas Póker → Batería → <b>Sin restricciones</b>.
+        </li>
+        <li>
+          Ajustes → Batería → Límites de uso en segundo plano: que Cuentas Póker <b>no</b> esté en
+          “Aplicaciones en suspensión”.
+        </li>
+        <li>
+          Ajustes → Aplicaciones → Cuentas Póker → Notificaciones: permitidas, y la categoría
+          “Alarmas del torneo” con sonido.
+        </li>
+        <li>
+          Ajustes → Aplicaciones → Cuentas Póker → <b>Alarmas y recordatorios</b>: permitido.
+        </li>
+        <li>Que el modo No molestar no esté activo durante la prueba.</li>
+      </ol>
+    </details>
   );
 }
 
