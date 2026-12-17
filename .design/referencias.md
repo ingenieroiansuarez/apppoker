@@ -1,0 +1,12 @@
+# Referencias (17-dic-2026)
+
+Mobbin pide plan pago, así que se buscó en la web. Se estudiaron capturas; no se copia arte, textos ni marca.
+
+| Referencia                                                                                                                                              | Qué se toma                                                                                                                                                       | Problema que resuelve                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [Poker DAO, "Shiny Clean Poker UI" (Marie Melnikova / UNIPAWS, Dribbble)](https://dribbble.com/shots/23858017-Crypto-Gambling-App-Shiny-Clean-Poker-UI) | Fondo casi negro con resplandor cálido; números gigantes como protagonistas; tarjetas con brillo sutil en el borde superior; verde y rojo solo para ganar/perder. | El pozo y la plata no tenían jerarquía.            |
+| [Poker 4 Friends: Chips of Fury (App Store)](https://apps.apple.com/app/id1292493748)                                                                   | La ficha roja con incrustaciones blancas como marca; mesa ovalada de paño verde en vertical, con los jugadores alrededor.                                         | La mesa era una lista: no se sentía como una mesa. |
+| [Poker Bang, The Skins Factory](https://www.theskinsfactory.com/uiux-design-blog/poker-bang-proof-of-concept-prototype)                                 | Interfaz oscura para que los elementos del juego resalten; profundidad con luz arriba y sombra abajo; rojo carmesí y verde dinero.                                | Todo era plano, del mismo verde.                   |
+| [Rocket Poker Chips (App Store)](https://apps.apple.com/gb/app/rocket-poker-chips/id1579858247)                                                         | Fichas como objeto de interfaz; el pozo como pila de fichas en el centro.                                                                                         | El pozo no se veía como plata en la mesa.          |
+
+Fuentes de color: [Poker Bang](https://www.theskinsfactory.com/uiux-design-blog/poker-bang-proof-of-concept-prototype) (verde = plata, rojo = suerte; fondo oscuro para que el color resalte).
