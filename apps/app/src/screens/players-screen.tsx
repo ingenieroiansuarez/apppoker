@@ -9,10 +9,12 @@ import {
 } from '@poker/application';
 import { useCallback, useEffect, useState } from 'react';
 import { useDeps } from '../deps-context';
+import { BACK_LEVEL, useBackHandler } from '../back-button';
+import { useScreenChange } from '../screen-change';
 import { messageFor } from '../messages';
 import { NewPinFlow } from '../new-pin-flow';
 import { useContacts } from '../contacts';
-import { Button, ChipAvatar, ErrorText, Notice, PinPad, Section, TextField } from '../ui';
+import { Button, ChipAvatar, ErrorText, Notice, PinPad, runBusy, Section, TextField } from '../ui';
 import { Icon } from '../brand';
 import { HandOver } from './hand-over';
 
@@ -44,6 +46,21 @@ export function PlayersScreen(): React.JSX.Element {
   const deps = useDeps();
   const [players, setPlayers] = useState<Player[] | null>(null);
   const [view, setView] = useState<View>({ kind: 'list' });
+  useScreenChange(view);
+  useBackHandler(
+    BACK_LEVEL.tab,
+    view.kind === 'list'
+      ? null
+      : () => {
+          setView(
+            view.kind === 'reset-pin'
+              ? { kind: 'detail', playerId: view.playerId }
+              : view.kind === 'new-pin'
+                ? { kind: 'new' }
+                : { kind: 'list' },
+          );
+        },
+  );
   const [notice, setNotice] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -335,10 +352,7 @@ function PlayerForm({
       );
       return;
     }
-    setBusy(true);
-    const failure = await onSubmit(name.trim(), phone);
-    setBusy(false);
-    setError(failure);
+    await runBusy(setBusy, setError, () => onSubmit(name.trim(), phone));
   };
 
   return (

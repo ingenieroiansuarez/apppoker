@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../brand';
+import { BACK_LEVEL, useBackHandler } from '../back-button';
 import { useHandOverMode } from '../hand-over-mode';
 import { Button, ChipAvatar } from '../ui';
 
@@ -16,6 +17,8 @@ export function HandOver({
   readonly children: ReactNode;
 }): React.JSX.Element {
   useHandOverMode(true);
+  // Con el celular en la mano, el jugador no sale con Atrás.
+  useBackHandler(BACK_LEVEL.handOver, () => undefined);
   return (
     <div className="flex flex-col gap-4">
       <div className="animate-rise flex items-center gap-3 rounded-3xl border border-felt-500/30 bg-gradient-to-br from-felt-800 to-felt-950 px-4 py-3">

@@ -31,13 +31,16 @@ async function start(): Promise<{
       { androidPhotos },
       { androidContacts },
       { androidBackupFiles },
+      { listenToBackButton },
     ] = await Promise.all([
       import('./native/native-databases'),
       import('./native/android-device'),
       import('./native/android-photos'),
       import('./native/android-contacts'),
       import('./native/android-backup-files'),
+      import('./native/android-back-button'),
     ]);
+    await listenToBackButton();
     const deps = await createDependencies(await openMainDatabase());
     const selfTest = async () => {
       try {

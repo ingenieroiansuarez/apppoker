@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, ErrorText, Section, TextField } from '../ui';
+import { Button, ErrorText, runBusy, Section, TextField } from '../ui';
 
 /** Rechazar o anular siempre lleva un motivo (nada se borra: queda en la auditoría). */
 export function ReasonForm({
@@ -28,11 +28,7 @@ export function ReasonForm({
             setError('Escribe el motivo.');
             return;
           }
-          setBusy(true);
-          void onConfirm(reason.trim()).then((failure) => {
-            setBusy(false);
-            setError(failure);
-          });
+          void runBusy(setBusy, setError, () => onConfirm(reason.trim()));
         }}
       >
         <p className="text-sm text-ink-300">{detail}</p>
