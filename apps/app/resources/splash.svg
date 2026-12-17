@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2732 2732" width="2732" height="2732">
+  <rect width="2732" height="2732" fill="#0a0a0b"/>
+  <g transform="translate(1366 1366) scale(2.6)">
+    <defs>
+      <radialGradient id="face" cx="35%" cy="30%" r="80%">
+        <stop offset="0%" stop-color="#ff4d5b"/>
+        <stop offset="55%" stop-color="#e01e2f"/>
+        <stop offset="100%" stop-color="#8c0d19"/>
+      </radialGradient>
+    </defs>
+    <circle r="98" fill="url(#face)"/>
+    <g fill="#f3ebdd">
+      <rect x="-11" y="-98" width="22" height="26" rx="4"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(45)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(90)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(135)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(180)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(225)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(270)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(315)"/>
+    </g>
+    <circle r="64" fill="#b81322"/>
+    <circle r="56" fill="none" stroke="#f3ebdd" stroke-width="3" stroke-dasharray="9 7"/>
+    <text y="25" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="70" fill="#f3ebdd">$</text>
+  </g>
+</svg>
