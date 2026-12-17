@@ -54,7 +54,10 @@ packages/storage-sqlite  Repositorios SQLite, migraciones, triggers y respaldo.
 apps/app                 React + Capacitor: pantallas, alarmas y la cámara. `src/screens/` son las pantallas,
                          `src/ui.tsx` las piezas compartidas, `src/brand.tsx` el logo, la entrada y los íconos,
                          `src/services.ts` arma las dependencias y `src/messages.ts` traduce los errores. `src/native/` es lo único que toca los plugins;
-                         `android/` es el proyecto nativo (se regenera con `cap sync`).
+                         `src/contacts.ts` es el selector de contactos (en la web no hay).
+                         `android/` es el proyecto nativo (`cap sync` copia la web y los plugins); el código propio
+                         en Java está en `android/app/src/main/java/co/cuentaspoker/app/` (canal de alarmas y
+                         `ContactPickerPlugin`, DT-013).
 docs/                    La especificación (01–07). Se mantiene al día con el código.
 DESIGN.md, .design/      El sistema de diseño, y las referencias, direcciones y capturas de antes y después.
 ```

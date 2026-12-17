@@ -141,3 +141,19 @@ gastos, y la liquidación siempre recibe la lista vacía. Con la lista vacía, `
 lleva `"expenses": []`, así que el formato v1 no cambia. Es reversible: activarlos es solo construir la
 pantalla. Quitarlos del todo obligaría a cambiar la huella congelada y las reglas probadas, sin beneficio
 para el usuario.
+
+## DT-013 — Buscar al jugador en los contactos del celular (2026-12-17)
+
+El dueño pidió tomar el nombre (y el celular) de los contactos para no escribirlos.
+
+Decisión: un **plugin propio de la app** (`ContactPickerPlugin.java`, registrado en `MainActivity`) que
+abre el selector de contactos del sistema (`ACTION_PICK` sobre los teléfonos) y devuelve el nombre y el
+número del contacto escogido. La app **no pide `READ_CONTACTS`**: Android le deja leer solo el contacto
+que el banquero escogió, y nunca ve la libreta completa. Nada se guarda hasta que el banquero confirma
+el formulario. En la web no hay contactos y el botón no aparece; escribir a mano sigue igual.
+
+Se descartó `@capacitor-community/contacts`: lee la libreta completa con permiso, más de lo que hace falta,
+y es una dependencia más que mantener al día con Capacitor.
+
+La app limpia el celular que trae la libreta (solo dígitos y el `+` del indicativo) para el WhatsApp.
+

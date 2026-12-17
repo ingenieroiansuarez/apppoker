@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useDeps } from '../deps-context';
 import { messageFor } from '../messages';
 import { NewPinFlow } from '../new-pin-flow';
+import { useContacts } from '../contacts';
 import { Button, ChipAvatar, ErrorText, Notice, Section, TextField } from '../ui';
 import { Icon } from '../brand';
 import { HandOver } from './hand-over';
@@ -271,6 +272,21 @@ function PlayerForm({
   const [phone, setPhone] = useState(initial.phone);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const contacts = useContacts();
+
+  const fromContacts = async (picker: NonNullable<typeof contacts>): Promise<void> => {
+    setError(null);
+    try {
+      const contact = await picker.pick();
+      if (contact === null) return;
+      setName(contact.name);
+      setPhone(contact.phone ?? '');
+    } catch (failure) {
+      setError(
+        failure instanceof Error ? failure.message : 'No se pudo abrir los contactos del celular.',
+      );
+    }
+  };
 
   const submit = async (): Promise<void> => {
     if (name.trim().length === 0) {
@@ -299,6 +315,17 @@ function PlayerForm({
           void submit();
         }}
       >
+        {contacts === null ? null : (
+          <Button
+            variant="secondary"
+            icon="phone"
+            onClick={() => {
+              void fromContacts(contacts);
+            }}
+          >
+            Buscar en mis contactos
+          </Button>
+        )}
         <TextField
           label="Nombre o apodo"
           value={name}

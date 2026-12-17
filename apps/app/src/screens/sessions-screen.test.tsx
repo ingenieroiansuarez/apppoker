@@ -1,6 +1,7 @@
 import { createPlayer, getSessionView, listSessions, type Dependencies } from '@poker/application';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ContactsProvider, type ContactPicker } from '../contacts';
 import { DepsProvider, PhotosProvider } from '../deps-context';
 import type { Photos } from '../photos';
 import { testDeps, testPhotos } from '../testing/test-deps';
@@ -22,6 +23,7 @@ function typePin(pin: string): void {
 async function setup(
   names: readonly string[] = ['Ana', 'Beto'],
   photos: Photos = testPhotos(),
+  contacts: ContactPicker | null = null,
 ): Promise<Dependencies> {
   const deps = await testDeps();
   for (const [index, name] of names.entries()) {
@@ -32,7 +34,9 @@ async function setup(
   render(
     <DepsProvider value={deps}>
       <PhotosProvider value={photos}>
-        <SessionsScreen />
+        <ContactsProvider value={contacts}>
+          <SessionsScreen />
+        </ContactsProvider>
       </PhotosProvider>
     </DepsProvider>,
   );
@@ -339,5 +343,25 @@ describe('mesa sencilla', () => {
     fireEvent.change(field, { target: { value: 'Pacho' } });
     click('Guardar el nombre');
     expect(await screen.findByRole('heading', { name: /Pacho/ })).toBeDefined();
+  });
+
+  it('al número se le pone nombre y celular desde los contactos', async () => {
+    const contacts: ContactPicker = {
+      pick: () => Promise.resolve({ name: 'Mono', phone: '3001112222' }),
+    };
+    const deps = await setup([], testPhotos(), contacts);
+    await clickSoon('Nueva mesa libre');
+    await clickSoon('Abrir la mesa');
+    await clickSoon(/^\d+Jugador 3/);
+    await clickSoon(/Buscar en mis contactos/);
+    await screen.findByDisplayValue('Mono');
+    click('Guardar el nombre');
+    expect(await screen.findByRole('heading', { name: /Mono/ })).toBeDefined();
+    const [summary] = await listSessions(deps);
+    if (summary === undefined) throw new Error('no hay mesa');
+    const view = await getSessionView(deps, summary.session.id);
+    if (!view.ok) throw new Error('no hay vista');
+    const mono = view.value.players.find((seat) => seat.player.name === 'Mono');
+    expect(mono?.player.phone).toBe('3001112222');
   });
 });

@@ -72,6 +72,11 @@ pasa, la foto se guarda, y las tres notificaciones suenan **con la pantalla apag
 - [ ] Registrar entrada/recarga: jugador, medio, foto (cámara o galería, comprimida).
 - [ ] El jugador confirma con su PIN. Autorizar, rechazar y anular con motivo. **BLOQUEADO** visible.
 - ~~Gastos con quiénes lo comparten.~~ No van en la app: decisión del dueño (`06` #13, DT-012).
+- [ ] **Mesa sencilla** (2026-12-17, pedido del dueño): al crear la mesa se escoge la cantidad de
+      jugadores, que son números solo de esa noche (Jugador 1, 2, 3…); el banquero autoriza al registrar,
+      sin foto ni PIN (`03`, "Mesa sencilla"). A cada número se le puede poner nombre en la noche.
+- [ ] **Buscar en los contactos** (2026-12-17): el nombre y el celular del jugador se toman de la libreta
+      del celular (DT-013); escribirlos a mano sigue igual.
 - [ ] Salida anticipada (fichas al salir; se le paga al cierre).
 - [ ] Cierre: fichas finales, vista previa, liquidación, pagos, cuadre por cuenta, finalizar, huella.
 - [ ] Resumen por WhatsApp (con la huella) y respaldo automático al finalizar; exportar e importar.

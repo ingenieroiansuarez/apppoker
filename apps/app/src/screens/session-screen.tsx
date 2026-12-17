@@ -22,6 +22,7 @@ import {
 } from '@poker/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '../brand';
+import { useContacts } from '../contacts';
 import { useDeps } from '../deps-context';
 import {
   formatWhen,
@@ -132,12 +133,8 @@ export function SessionScreen({
         <PlayerPanel
           view={view}
           seat={seat}
-          onRename={async (name) => {
-            const result = await updatePlayer(deps, {
-              playerId: seat.player.id,
-              name,
-              phone: seat.player.phone,
-            });
+          onRename={async (name, phone) => {
+            const result = await updatePlayer(deps, { playerId: seat.player.id, name, phone });
             if (!result.ok) return messageFor(result.error);
             await reload();
             return null;
@@ -562,7 +559,7 @@ function PlayerPanel({
   readonly view: SessionView;
   readonly seat: SessionPlayerView;
   /** Mesa sencilla: ponerle nombre al número. Devuelve el error o null. */
-  readonly onRename: (name: string) => Promise<string | null>;
+  readonly onRename: (name: string, phone: string | null) => Promise<string | null>;
   readonly onBuy: (purchase: TransactionKind) => void;
   readonly onContinue: (transactionId: string) => void;
   readonly onLeave: () => void;
@@ -632,7 +629,7 @@ function PlayerPanel({
         </div>
       </Section>
       {view.session.simple && view.session.status === 'open' ? (
-        <RenameForm key={name} name={name} onRename={onRename} />
+        <RenameForm key={name} name={name} phone={seat.player.phone} onRename={onRename} />
       ) : null}
       <Button variant="ghost" onClick={onBack}>
         ← La mesa
@@ -644,14 +641,19 @@ function PlayerPanel({
 /** En la mesa sencilla, al número se le puede poner nombre durante la noche. */
 function RenameForm({
   name,
+  phone,
   onRename,
 }: {
   readonly name: string;
-  readonly onRename: (name: string) => Promise<string | null>;
+  readonly phone: string | null;
+  readonly onRename: (name: string, phone: string | null) => Promise<string | null>;
 }): React.JSX.Element {
   const [value, setValue] = useState(name);
+  const [phoneValue, setPhoneValue] = useState(phone);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const contacts = useContacts();
+  const unchanged = value.trim() === name && phoneValue === phone;
   return (
     <Section title="Ponerle nombre">
       <form
@@ -663,12 +665,37 @@ function RenameForm({
             return;
           }
           setBusy(true);
-          void onRename(value.trim()).then((failure) => {
+          void onRename(value.trim(), phoneValue).then((failure) => {
             setBusy(false);
             setError(failure);
           });
         }}
       >
+        {contacts === null ? null : (
+          <Button
+            variant="secondary"
+            icon="phone"
+            onClick={() => {
+              setError(null);
+              contacts.pick().then(
+                (contact) => {
+                  if (contact === null) return;
+                  setValue(contact.name);
+                  setPhoneValue(contact.phone);
+                },
+                (failure: unknown) => {
+                  setError(
+                    failure instanceof Error
+                      ? failure.message
+                      : 'No se pudo abrir los contactos del celular.',
+                  );
+                },
+              );
+            }}
+          >
+            Buscar en mis contactos
+          </Button>
+        )}
         <TextField
           label="Nombre o apodo"
           value={value}
@@ -679,7 +706,7 @@ function RenameForm({
           hint="Solo para esta noche: no entra a la lista de Jugadores."
         />
         <ErrorText message={error} />
-        <Button type="submit" variant="secondary" disabled={busy || value.trim() === name}>
+        <Button type="submit" variant="secondary" disabled={busy || unchanged}>
           Guardar el nombre
         </Button>
       </form>
