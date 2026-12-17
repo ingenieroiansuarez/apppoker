@@ -135,6 +135,10 @@ stateDiagram-v2
 
 Mientras un jugador tenga un movimiento **Pendiente** o **ListaParaAutorizar**, queda **BLOQUEADO**.
 
+En una **mesa sencilla** (`sessions.simple = 1`) el movimiento pasa de **Pendiente** a **Autorizada** en
+el mismo registro, sin foto ni PIN, y se audita igual (`transaction.create` y `transaction.authorize`).
+Sus jugadores son números que viven solo esa noche (`players.session_id` apunta a la mesa).
+
 ## Flujo del cierre
 
 1. **Cerrar mesa:** no se aceptan más movimientos; los pendientes deben autorizarse o rechazarse antes.

@@ -47,6 +47,8 @@ Por mesa se configura: valor y fichas de la entrada, de la recompra y del add-on
 - El movimiento lo puede iniciar el banquero (desde el APK) o el jugador (desde su link, con "Pedir recarga").
 - **El jugador confirma** el movimiento desde su link/QR.
 - **El banquero revisa que la plata llegó y oprime "Autorizar".** No se puede autorizar sin foto ni sin la confirmación del jugador.
+- **Excepción (2026-12-17): mesa sencilla.** Los jugadores son números (solo esa noche) y el banquero
+  autoriza cada movimiento al registrarlo, sin foto ni PIN (ver `03`, "Mesa sencilla").
 - **Regla de bloqueo:** mientras un jugador tenga un movimiento sin autorizar, aparece **BLOQUEADO** y no puede seguir jugando.
 - **No se fía.** Toda recarga se paga en el momento.
 - El banquero puede **rechazar** un movimiento con un motivo (queda registrado, no se borra).

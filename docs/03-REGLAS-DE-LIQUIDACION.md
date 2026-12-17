@@ -11,6 +11,11 @@ Todo esto vive en `packages/core` como funciones puras, con pruebas Vitest. Los 
 - **Cuota de la casa** = valor fijo de la partida (por defecto $100.000). Si es mayor que lo que entró, se limita a lo que entró y se avisa.
 - **Pozo** = Entró − Cuota de la casa.
 - **(v2)** Un movimiento autorizado que se registró mal se **anula** con motivo (antes del cierre). Un movimiento anulado deja de contar, igual que uno rechazado, y no se borra.
+- **(2026-12-17) Mesa sencilla:** al crear una mesa el banquero puede escoger la mesa **sencilla**: se
+  dice cuántos jugadores hay y cada uno es un número (Jugador 1, 2, 3…), que existe solo esa noche y no
+  entra a la lista del grupo ni al ranking. En la mesa sencilla **el banquero registra y autoriza cada
+  movimiento de una vez, sin foto y sin el PIN del jugador** (decisión del dueño). Por eso en la mesa
+  sencilla nadie queda BLOQUEADO. La liquidación y el cuadre son los mismos de las demás mesas.
 - **(v2) Orden de asiento:** el orden en que cada jugador entró a la partida. Es la clave estable de desempate.
 
 ## Reglas
