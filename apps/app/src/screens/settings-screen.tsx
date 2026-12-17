@@ -2,7 +2,7 @@ import { getSettings, updateSettings, type Settings } from '@poker/application';
 import { useEffect, useState } from 'react';
 import { useBackups } from '../backups';
 import { useDeps } from '../deps-context';
-import { formatWhen } from '../labels';
+import { formatWhen, sentence } from '../labels';
 import { messageFor } from '../messages';
 import { RestoreBackup } from '../restore-backup';
 import { Button, ErrorText, groupThousands, Notice, NumberField, Section, TextField } from '../ui';
@@ -207,7 +207,7 @@ function BackupSection({
         <p className="text-sm text-ink-300">
           {last === null
             ? 'Los respaldos quedan en Documentos/CuentasPoker del celular. Guarda uno y mándalo por WhatsApp o pásalo al computador.'
-            : `Respaldo automático en Documentos/CuentasPoker. El último: ${formatWhen(last)}.`}
+            : `Respaldo automático en Documentos/CuentasPoker. El último: ${sentence(formatWhen(last))}`}
         </p>
         <Button
           icon="check"

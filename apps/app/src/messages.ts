@@ -93,6 +93,7 @@ export function messageFor(error: AppError): string {
   }
   if (error.code === 'INVALID_INPUT') {
     const field = details['field'];
+    if (field === 'playerCount') return 'La mesa sencilla es de 1 a 20 jugadores.';
     const label = typeof field === 'string' ? (FIELDS[field.split('.')[0] ?? field] ?? null) : null;
     return label === null ? MESSAGES.INVALID_INPUT : `Revisa ${label}.`;
   }
