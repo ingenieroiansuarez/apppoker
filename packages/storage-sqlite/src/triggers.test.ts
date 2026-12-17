@@ -153,6 +153,38 @@ describe('restricciones de los datos', () => {
     await expect(db.execute(sql)).rejects.toThrow();
   });
 
+  it('autorizar sin prueba también se rechaza al insertar', async () => {
+    await seed();
+    await expect(
+      db.run(
+        `INSERT INTO transactions (id, session_id, player_id, kind, amount, chips, method, created_at, authorized_at)
+         VALUES ('t2', 's1', 'p1', 'rebuy', 100000, 10000, 'cash', ?, ?)`,
+        [NOW, NOW],
+      ),
+    ).rejects.toThrow('No se autoriza sin foto ni confirmación');
+  });
+
+  it('en la mesa sencilla el banquero autoriza sin foto ni confirmación (docs/03)', async () => {
+    await seed();
+    await db.run("UPDATE sessions SET simple = 1 WHERE id = 's1'");
+    await db.run("UPDATE transactions SET authorized_at = 1 WHERE id = 't1'");
+    await db.run(
+      `INSERT INTO transactions (id, session_id, player_id, kind, amount, chips, method, created_at, authorized_at)
+       VALUES ('t2', 's1', 'p1', 'rebuy', 100000, 10000, 'cash', ?, ?)`,
+      [NOW, NOW],
+    );
+  });
+
+  it('las reglas de transactions siguen después de reconstruir la tabla', async () => {
+    await seed('closed');
+    await expect(
+      db.run("UPDATE transactions SET method = 'nequi' WHERE id = 't1'"),
+    ).rejects.toThrow('La partida está cerrada');
+    await expect(db.run("DELETE FROM transactions WHERE id = 't1'")).rejects.toThrow(
+      'Nada se borra',
+    );
+  });
+
   it('anular exige que estuviera autorizado', async () => {
     await seed();
     await expect(

@@ -1,9 +1,12 @@
 import {
+  addNumberedPlayer,
   addPlayerToSession,
   getSessionView,
   listPlayers,
+  numberedName,
   recordPlayerLeft,
   registerTransaction,
+  updatePlayer,
   voidTransaction,
   type Player,
   type SessionPlayerView,
@@ -19,6 +22,7 @@ import {
 } from '@poker/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '../brand';
+import { useContacts } from '../contacts';
 import { useDeps } from '../deps-context';
 import {
   formatWhen,
@@ -40,6 +44,7 @@ import {
   Notice,
   NumberField,
   Section,
+  TextField,
 } from '../ui';
 import { sortPlayers } from './players-screen';
 import { ReasonForm } from './reason-form';
@@ -118,6 +123,7 @@ export function SessionScreen({
   const nameOf = (playerId: string): string =>
     view.players.find((p) => p.player.id === playerId)?.player.name ?? '¿?';
   const open = view.session.status === 'open';
+  const simple = view.session.simple;
 
   switch (panel.kind) {
     case 'player': {
@@ -127,6 +133,12 @@ export function SessionScreen({
         <PlayerPanel
           view={view}
           seat={seat}
+          onRename={async (name, phone) => {
+            const result = await updatePlayer(deps, { playerId: seat.player.id, name, phone });
+            if (!result.ok) return messageFor(result.error);
+            await reload();
+            return null;
+          }}
           onBuy={(purchase) => {
             setPanel({ kind: 'method', playerId: seat.player.id, purchase });
           }}
@@ -160,6 +172,13 @@ export function SessionScreen({
               photoSha256: null,
             });
             if (!result.ok) return messageFor(result.error);
+            if (simple) {
+              // Mesa sencilla: queda autorizada de una vez (docs/03).
+              backToTable(
+                `${nameOf(panel.playerId)}: ${KIND_LABEL[panel.purchase].toLowerCase()} anotada. Entrégale ${groupThousands(result.value.chips)} fichas.`,
+              );
+              return null;
+            }
             await reload();
             setPanel({ kind: 'flow', transactionId: result.value.id });
             return null;
@@ -346,8 +365,19 @@ export function SessionScreen({
               variant="secondary"
               icon="plus"
               onClick={() => {
-                setNotice(null);
-                setPanel({ kind: 'add-player' });
+                if (!simple) {
+                  setNotice(null);
+                  setPanel({ kind: 'add-player' });
+                  return;
+                }
+                void addNumberedPlayer(deps, { sessionId }).then(async (result) => {
+                  setNotice(
+                    result.ok
+                      ? `Se sentó ${numberedName(result.value.seat)}.`
+                      : messageFor(result.error),
+                  );
+                  await reload();
+                });
               }}
             >
               Sentar a otro jugador
@@ -412,7 +442,8 @@ function PokerTable({
         <div className="felt relative flex h-full w-full flex-col items-center justify-center rounded-[50%] shadow-[inset_0_0_40px_rgb(0_0_0/0.6)]">
           <div className="pointer-events-none absolute inset-[7%] rounded-[50%] border border-dashed border-ivory-100/15" />
           <p className="text-xs font-bold tracking-wide text-felt-300">
-            {SESSION_TYPE_LABEL[view.session.type]} · {SESSION_STATUS_LABEL[view.session.status]}
+            {view.session.simple ? 'Mesa sencilla' : SESSION_TYPE_LABEL[view.session.type]} ·{' '}
+            {SESSION_STATUS_LABEL[view.session.status]}
           </p>
           <Money
             as="p"
@@ -519,6 +550,7 @@ function TransactionRow({
 function PlayerPanel({
   view,
   seat,
+  onRename,
   onBuy,
   onContinue,
   onLeave,
@@ -526,6 +558,8 @@ function PlayerPanel({
 }: {
   readonly view: SessionView;
   readonly seat: SessionPlayerView;
+  /** Mesa sencilla: ponerle nombre al número. Devuelve el error o null. */
+  readonly onRename: (name: string, phone: string | null) => Promise<string | null>;
   readonly onBuy: (purchase: TransactionKind) => void;
   readonly onContinue: (transactionId: string) => void;
   readonly onLeave: () => void;
@@ -594,10 +628,89 @@ function PlayerPanel({
           )}
         </div>
       </Section>
+      {view.session.simple && view.session.status === 'open' ? (
+        <RenameForm key={name} name={name} phone={seat.player.phone} onRename={onRename} />
+      ) : null}
       <Button variant="ghost" onClick={onBack}>
         ← La mesa
       </Button>
     </div>
+  );
+}
+
+/** En la mesa sencilla, al número se le puede poner nombre durante la noche. */
+function RenameForm({
+  name,
+  phone,
+  onRename,
+}: {
+  readonly name: string;
+  readonly phone: string | null;
+  readonly onRename: (name: string, phone: string | null) => Promise<string | null>;
+}): React.JSX.Element {
+  const [value, setValue] = useState(name);
+  const [phoneValue, setPhoneValue] = useState(phone);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const contacts = useContacts();
+  const unchanged = value.trim() === name && phoneValue === phone;
+  return (
+    <Section title="Ponerle nombre">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (value.trim().length === 0) {
+            setError('Escribe el nombre.');
+            return;
+          }
+          setBusy(true);
+          void onRename(value.trim(), phoneValue).then((failure) => {
+            setBusy(false);
+            setError(failure);
+          });
+        }}
+      >
+        {contacts === null ? null : (
+          <Button
+            variant="secondary"
+            icon="phone"
+            onClick={() => {
+              setError(null);
+              contacts.pick().then(
+                (contact) => {
+                  if (contact === null) return;
+                  setValue(contact.name);
+                  setPhoneValue(contact.phone);
+                },
+                (failure: unknown) => {
+                  setError(
+                    failure instanceof Error
+                      ? failure.message
+                      : 'No se pudo abrir los contactos del celular.',
+                  );
+                },
+              );
+            }}
+          >
+            Buscar en mis contactos
+          </Button>
+        )}
+        <TextField
+          label="Nombre o apodo"
+          value={value}
+          onChange={(next) => {
+            setValue(next);
+            setError(null);
+          }}
+          hint="Solo para esta noche: no entra a la lista de Jugadores."
+        />
+        <ErrorText message={error} />
+        <Button type="submit" variant="secondary" disabled={busy || unchanged}>
+          Guardar el nombre
+        </Button>
+      </form>
+    </Section>
   );
 }
 

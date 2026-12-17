@@ -17,7 +17,7 @@ Lee `docs/` antes de cambiar reglas. El orden de autoridad es:
 - Los montos son **pesos colombianos enteros** en todo el sistema. Nunca hay decimales ni `float` para plata. El tipo es `Pesos` (`number` entero, validado con `assertPesos`). Los porcentajes van en puntos básicos (10.000 = 100 %).
 - **La liquidación y el reloj viven en `packages/core`** y deben pasar los casos de prueba de `docs/03`. **Si cambias una regla, primero cambia la prueba.**
 - **Nada se borra.** Se rechaza o se anula con motivo, y queda en `audit_log`. SQLite lo impide con triggers: no hay `DELETE` y una partida cerrada no admite `UPDATE`.
-- **Ningún movimiento se autoriza sin foto y sin la confirmación del jugador** (su PIN de 4 dígitos en el celular del banquero). Un jugador con movimientos sin autorizar queda **BLOQUEADO**.
+- **Ningún movimiento se autoriza sin foto y sin la confirmación del jugador** (su PIN de 4 dígitos en el celular del banquero). Un jugador con movimientos sin autorizar queda **BLOQUEADO**. **Única excepción: la mesa sencilla** (jugadores por número, solo esa noche), donde el banquero autoriza al registrar, sin foto ni PIN (decisión del dueño, `docs/03`).
 - La interfaz está en **español de Colombia**, pensada para el celular y para usarla rápido en la mesa. El diseño (colores de marca rojo, negro y verde, tipografía, piezas y movimiento) está en `DESIGN.md`.
 - **Las llaves y los secretos van solo en los secretos de GitHub** (por ejemplo, el keystore de firma del APK). Nunca van en el código, el APK ni el repo. El APK se compila y firma solo en la CI (`android.yml`, DT-011); este entorno no tiene el SDK de Android.
 - La fase 2 (blockchain) no se construye hasta que el dueño lo diga. En la fase 1 solo se calcula la huella SHA-256 de cada partida cerrada (formato v1 congelado, ver DT-006 en `docs/07`).
@@ -54,7 +54,10 @@ packages/storage-sqlite  Repositorios SQLite, migraciones, triggers y respaldo.
 apps/app                 React + Capacitor: pantallas, alarmas y la cámara. `src/screens/` son las pantallas,
                          `src/ui.tsx` las piezas compartidas, `src/brand.tsx` el logo, la entrada y los íconos,
                          `src/services.ts` arma las dependencias y `src/messages.ts` traduce los errores. `src/native/` es lo único que toca los plugins;
-                         `android/` es el proyecto nativo (se regenera con `cap sync`).
+                         `src/contacts.ts` es el selector de contactos (en la web no hay).
+                         `android/` es el proyecto nativo (`cap sync` copia la web y los plugins); el código propio
+                         en Java está en `android/app/src/main/java/co/cuentaspoker/app/` (canal de alarmas y
+                         `ContactPickerPlugin`, DT-013).
 docs/                    La especificación (01–07). Se mantiene al día con el código.
 DESIGN.md, .design/      El sistema de diseño, y las referencias, direcciones y capturas de antes y después.
 ```

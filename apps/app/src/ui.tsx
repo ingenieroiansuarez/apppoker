@@ -170,6 +170,9 @@ export function avatarTone(name: string): (typeof AVATAR_TONES)[number] {
 
 /** Las iniciales para la ficha: "Ana María" → "AM", "beto" → "B". */
 export function initials(name: string): string {
+  // Los jugadores por número de una mesa sencilla muestran su número: "Jugador 10" → "10".
+  const numbered = /^(?:jugador\s+)?(\d{1,3})$/i.exec(name.trim());
+  if (numbered?.[1] !== undefined) return numbered[1];
   const words = name.trim().split(/\s+/).filter(Boolean);
   return words
     .slice(0, 2)

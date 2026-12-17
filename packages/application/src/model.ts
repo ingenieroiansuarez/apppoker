@@ -55,6 +55,11 @@ export interface Player extends PinLock {
   readonly phone: string | null;
   readonly active: boolean;
   readonly createdAt: number;
+  /**
+   * Jugador por número de una mesa sencilla: existe solo en esa partida y no entra a la lista del
+   * grupo ni al ranking (docs/03, "Mesa sencilla"). null para los jugadores del grupo.
+   */
+  readonly sessionId: string | null;
 }
 
 export type SessionType =
@@ -80,6 +85,8 @@ export interface Session {
   readonly settlingAt: number | null;
   readonly closedAt: number | null;
   readonly ledgerHash: string | null;
+  /** Mesa sencilla: jugadores por número y movimientos sin foto ni PIN (docs/03). */
+  readonly simple: boolean;
 }
 
 export interface SessionPlayer {

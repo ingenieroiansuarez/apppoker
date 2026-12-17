@@ -65,6 +65,12 @@ describe('las fichas de los jugadores', () => {
     expect(initials('ñoño')).toBe('Ñ');
   });
 
+  it('los jugadores por número muestran su número', () => {
+    expect(initials('Jugador 3')).toBe('3');
+    expect(initials('Jugador 12')).toBe('12');
+    expect(initials('7')).toBe('7');
+  });
+
   it('el mismo nombre siempre tiene el mismo color', () => {
     expect(avatarTone('Caro')).toBe(avatarTone('Caro'));
   });

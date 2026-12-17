@@ -124,6 +124,19 @@ export function authorizeTransaction(
   return ok({ ...tx, authorizedAt: at });
 }
 
+/**
+ * Mesa sencilla (docs/03): el banquero autoriza al registrar, sin foto y sin el PIN del jugador. Que la
+ * mesa sea sencilla lo valida quien llama.
+ */
+export function authorizeWithoutProof(
+  tx: Transaction,
+  at: number,
+): Result<Transaction, DomainError> {
+  const checked = requireUnresolved(tx);
+  if (!checked.ok) return checked;
+  return ok({ ...tx, authorizedAt: at });
+}
+
 export function rejectTransaction(
   tx: Transaction,
   at: number,

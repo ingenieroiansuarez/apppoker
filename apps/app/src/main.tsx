@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import wasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
 import { App } from './App';
+import type { ContactPicker } from './contacts';
 import type { DeviceServices } from './device';
 import { runSelfTest } from './self-test';
 import { createDependencies } from './services';
@@ -19,16 +20,19 @@ async function start(): Promise<{
   photos: Photos;
   selfTest: () => ReturnType<typeof runSelfTest>;
   device: DeviceServices | undefined;
+  contacts: ContactPicker | null;
 }> {
   if (Capacitor.isNativePlatform()) {
     const [
       { openMainDatabase, openScratchDatabase, discardScratchDatabases },
       { androidDevice },
       { androidPhotos },
+      { androidContacts },
     ] = await Promise.all([
       import('./native/native-databases'),
       import('./native/android-device'),
       import('./native/android-photos'),
+      import('./native/android-contacts'),
     ]);
     const deps = await createDependencies(await openMainDatabase());
     const selfTest = async () => {
@@ -38,7 +42,13 @@ async function start(): Promise<{
         await discardScratchDatabases();
       }
     };
-    return { deps, photos: androidPhotos, selfTest, device: androidDevice };
+    return {
+      deps,
+      photos: androidPhotos,
+      selfTest,
+      device: androidDevice,
+      contacts: androidContacts,
+    };
   }
   // En la web la base vive en memoria: sirve para desarrollar y para las pruebas E2E.
   const openDriver = () => SqlJsDriver.open({ locateFile: () => wasmUrl });
@@ -48,16 +58,24 @@ async function start(): Promise<{
     photos: createWebPhotos(),
     selfTest: () => runSelfTest(openDriver),
     device: undefined,
+    contacts: null,
   };
 }
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('Falta el elemento #root en index.html');
 
-void start().then(({ deps, photos, selfTest, device }) => {
+void start().then(({ deps, photos, selfTest, device, contacts }) => {
   createRoot(root).render(
     <StrictMode>
-      <App deps={deps} photos={photos} runSelfTest={selfTest} device={device} showSplash />
+      <App
+        deps={deps}
+        photos={photos}
+        runSelfTest={selfTest}
+        device={device}
+        contacts={contacts}
+        showSplash
+      />
     </StrictMode>,
   );
 });

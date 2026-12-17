@@ -26,8 +26,11 @@ const cleanPhone = (phone: string | null): string | null => {
   return trimmed.length === 0 ? null : trimmed;
 };
 
+/** Los jugadores del grupo. Los números de una mesa sencilla no aparecen: son solo de esa noche. */
 export function listPlayers(deps: Dependencies): Promise<Player[]> {
-  return deps.uow.run((repos) => repos.players.list());
+  return deps.uow.run(async (repos) =>
+    (await repos.players.list()).filter((player) => player.sessionId === null),
+  );
 }
 
 export interface CreatePlayerInput {
@@ -54,6 +57,7 @@ export function createPlayer(
       pin: await deps.pins.hash(input.pin),
       failedAttempts: 0,
       lockedUntil: null,
+      sessionId: null,
     };
     await tx.repos.players.insert(player);
     await audit(

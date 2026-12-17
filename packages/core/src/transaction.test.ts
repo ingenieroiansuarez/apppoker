@@ -3,6 +3,7 @@ import { pending } from './testing/builders';
 import {
   attachPhoto,
   authorizeTransaction,
+  authorizeWithoutProof,
   confirmTransaction,
   countsTowardPot,
   createTransaction,
@@ -141,6 +142,31 @@ describe('flujo de estados (docs/02)', () => {
       ok: false,
       error: { code: 'REASON_REQUIRED' },
     });
+  });
+});
+
+describe('mesa sencilla (docs/03, "Mesa sencilla")', () => {
+  it('el banquero autoriza sin foto y sin la confirmación del jugador', () => {
+    const done = unwrap(authorizeWithoutProof(pending('p1', 100_000), 5));
+    expect(transactionStatus(done)).toBe('authorized');
+    expect(done).toMatchObject({ authorizedAt: 5, photoSha256: null, confirmedAt: null });
+    expect(countsTowardPot(done)).toBe(true);
+    expect(isPlayerBlocked('p1', [done])).toBe(false);
+  });
+
+  it('no autoriza lo que ya está resuelto', () => {
+    const done = unwrap(authorizeWithoutProof(pending('p1', 1), 5));
+    expect(authorizeWithoutProof(done, 6)).toMatchObject({
+      ok: false,
+      error: { code: 'TRANSACTION_NOT_PENDING' },
+    });
+  });
+
+  it('lo autorizado así se anula igual, con motivo', () => {
+    const done = unwrap(authorizeWithoutProof(pending('p1', 1), 5));
+    expect(transactionStatus(unwrap(voidTransaction(done, 6, 'Se anotó dos veces')))).toBe(
+      'voided',
+    );
   });
 });
 
