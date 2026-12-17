@@ -142,7 +142,7 @@ export function TransactionFlow({
   const footer = (
     <div className="flex flex-col gap-3">
       <Button
-        variant="secondary"
+        variant="danger"
         onClick={() => {
           setRejecting(true);
         }}

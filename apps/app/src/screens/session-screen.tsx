@@ -50,10 +50,10 @@ import {
   ErrorText,
   groupThousands,
   Money,
-  Notice,
   NumberField,
   runBusy,
   Section,
+  Toast,
   TextField,
 } from '../ui';
 import { sortPlayers } from './players-screen';
@@ -112,6 +112,9 @@ export function SessionScreen({
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [seating, setSeating] = useState(false);
+  const clearNotice = useCallback(() => {
+    setNotice(null);
+  }, []);
   const [accounts, setAccounts] = useState<BankAccounts | null>(null);
   useEffect(() => {
     let active = true;
@@ -342,7 +345,11 @@ export function SessionScreen({
             : undefined
         }
       />
-      <Notice text={notice} tone={notice?.includes('BLOQUEADO') === true ? 'warn' : 'ok'} />
+      <Toast
+        text={notice}
+        tone={notice?.includes('BLOQUEO') === true ? 'warn' : 'ok'}
+        onDone={clearNotice}
+      />
 
       {unresolved.length === 0 ? null : (
         <Section
@@ -547,10 +554,12 @@ function PokerTable({
             value={view.pot}
             className={`font-display ${potTextClass(view.pot)} max-w-[85%] text-center font-extrabold break-all text-ivory-50 drop-shadow-[0_2px_8px_rgb(0_0_0/0.5)]`}
           />
-          <p className="max-w-[10rem] text-center text-[11px] leading-snug text-ivory-300">
+          <p className="max-w-[10rem] text-center text-[0.6875rem] leading-snug text-ivory-300">
             En la mesa (autorizado). Cuota de la casa: {formatPesos(view.session.houseFee)}.
           </p>
-          <p className="mt-1 text-[11px] text-ivory-300/70">{formatWhen(view.session.createdAt)}</p>
+          <p className="mt-1 text-[0.6875rem] text-ivory-300/70">
+            {formatWhen(view.session.createdAt)}
+          </p>
         </div>
       </div>
       <ul aria-hidden="true">
@@ -579,7 +588,7 @@ function PokerTable({
                     faded={left}
                   />
                   {p.blocked ? (
-                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-chip-500 text-[10px] font-black text-ivory-50 ring-2 ring-ink-950">
+                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-chip-500 text-[0.625rem] font-black text-ivory-50 ring-2 ring-ink-950">
                       !
                     </span>
                   ) : null}

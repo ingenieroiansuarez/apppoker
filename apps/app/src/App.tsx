@@ -196,7 +196,7 @@ export function App({
                                 onClick={() => {
                                   setTab(item.id);
                                 }}
-                                className={`relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[11px] font-bold transition-colors ${current ? 'text-ivory-50' : 'text-ink-400'}`}
+                                className={`relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[0.6875rem] font-bold transition-colors ${current ? 'text-ivory-50' : 'text-ink-400'}`}
                               >
                                 {current ? (
                                   <motion.span
