@@ -101,6 +101,10 @@ Montos en **pesos enteros** (`INTEGER`). Fechas en milisegundos UTC (`INTEGER`).
 | `audit_log` | Cada acción (solo inserción) | fecha, actor, acción, entidad, valor anterior y nuevo (JSON) |
 | `schema_migrations` | Versión del esquema | versión, fecha |
 
+Las tablas llegan con el hito que las usa, cada una en su migración: `blind_structures` y
+`session_clock` se crean en H3/H4. Así cada actualización se prueba desde una base de la versión
+anterior.
+
 ### Integridad (dos barreras)
 
 1. **Casos de uso** (`application`): cada uno corre en **una sola transacción**, valida con `core` y
@@ -108,7 +112,7 @@ Montos en **pesos enteros** (`INTEGER`). Fechas en milisegundos UTC (`INTEGER`).
    mutex (una sola conexión).
 2. **SQLite**: `PRAGMA foreign_keys = ON`; `CHECK` de montos enteros, signos y estados; **triggers** que
    impiden `DELETE` en todas las tablas, impiden modificar filas de una partida `closed` y hacen
-   `audit_log` y `debt_payments` de solo inserción. Marcar una deuda como pagada **agrega** un
+   `audit_log`, `debts`, `debt_payments` y `expense_shares` de solo inserción. Marcar una deuda como pagada **agrega** un
    `debt_payment`; no modifica la partida cerrada.
 
 Restaurar un respaldo **reemplaza el archivo de la base completo** (no inserta fila por fila), así que no
