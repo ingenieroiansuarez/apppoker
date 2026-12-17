@@ -222,3 +222,16 @@ La revisión de QA (puntos 28 a 31) mostró lo que Google Play iba a rechazar o 
 Queda para el dueño: la llave de release en los secretos de GitHub, la cuenta de Google Play
 (cuesta plata: se pregunta antes) y el correo de contacto de la ficha.
 
+## DT-018 — Reloj de ciegas en la mesa (2026-12-17)
+
+El dueño pidió adelantar H4 y tenerlo también en la mesa sencilla.
+
+| Pieza | Decisión |
+|---|---|
+| Datos | Tabla `session_clocks` (migración 3): un reloj por partida con el ancla de `docs/03` (estado, nivel ancla, inicio ancla, pausado desde), la copia de los niveles en JSON y el aviso previo en segundos. No se borra y con la partida cerrada no cambia (triggers). Va en el respaldo; un respaldo de antes la trae vacía. |
+| Casos de uso | `configureClock` (deja el reloj sin arrancar; si ya corría, vuelve a empezar) y `runClock` (arrancar, pausar, seguir, saltar, volver, ajustar). Ambos exigen la partida abierta y quedan en `audit_log` como `clock.*`. |
+| Propuesta | `generateBlindStructure` de `core` con lo de `docs/06` #8. La ciega grande inicial es 1/100 de las fichas de la entrada (100 ciegas grandes por jugador). Cada fila se puede editar (pequeña, grande, ante, minutos), quitar o agregar, también descansos. |
+| Pantalla | Arriba de la mesa, el reloj en pequeño; al tocarlo, en grande (`screens/clock-screen.tsx`). La pantalla sigue encendida con la mesa abierta (DT-016). Si la hora del sistema salta más de 5 s frente a `performance.now()`, avisa. |
+| Alarmas | `src/blind-alarms.ts` arma los textos con `upcomingAlarms` de `core`; `src/native/android-blind-alarms.ts` cancela las anteriores (ids 7000+) y programa todas las que faltan en cada cambio, con el canal de alarma (DT-010). Pausado o sin arrancar, no queda ninguna. Sin permiso de alarmas exactas se programan inexactas y la pantalla ofrece "Permitir alarmas a tiempo" (DT-017). |
+| Límites | Las alarmas son de un solo reloj a la vez (el último que se tocó). La alarma suena una vez; que repita hasta apagarla queda pendiente (DT-010). Las plantillas guardadas (`blind_structures`) quedan pendientes. |
+

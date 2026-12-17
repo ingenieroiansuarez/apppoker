@@ -99,11 +99,14 @@ otra instalación da la misma huella.
 
 ### H4 — Reloj de ciegas y alarma
 
-- [ ] Plantillas con descansos; generador de ciegas.
-- [ ] Reloj derivado (reglas formales de `03`): iniciar, pausar, reanudar, saltar, volver, ajustar.
-- [ ] Pantalla de reloj grande, siempre encendida.
-- [ ] Todas las alarmas restantes programadas al iniciar/reanudar; aviso previo configurable.
-- [ ] Aviso si cambia la hora del celular.
+Adelantado por pedido del dueño (2026-12-17), en todas las mesas, también la sencilla (DT-018).
+
+- [x] Generador de ciegas con descansos, editable nivel por nivel. Plantillas guardadas: pendiente.
+- [x] Reloj derivado (reglas formales de `03`): iniciar, pausar, reanudar, saltar, volver, ajustar.
+- [x] Pantalla de reloj grande, siempre encendida.
+- [x] Todas las alarmas restantes programadas en cada cambio; aviso previo configurable.
+- [x] Aviso si cambia la hora del celular.
+- [ ] Prueba en el celular del banquero (el criterio de abajo).
 
 **Listo cuando:** en el celular del banquero, con pantalla apagada y en modo normal, suenan tres cambios de
 nivel seguidos y el aviso previo; el resultado con modo silencio queda documentado.
