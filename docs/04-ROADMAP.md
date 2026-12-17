@@ -46,13 +46,13 @@ partida cerrada.
 
 Objetivo: probar lo nativo **antes** de construir pantallas sobre ello.
 
-- [ ] Capacitor Android (versión fijada, minSdk/targetSdk definidos), nombre e ícono.
-- [ ] Adaptador `SqlDriver` de Capacitor SQLite; la migración 001 corre en el celular.
-- [ ] Pantalla de **autodiagnóstico**: corre la suite de contrato del driver en el celular, toma una foto
+- [x] Capacitor Android (versión fijada, minSdk/targetSdk definidos), nombre e ícono.
+- [ ] Adaptador `SqlDriver` de Capacitor SQLite; la migración 001 corre en el celular (hecho; falta correrlo en el celular).
+- [ ] Pantalla de **autodiagnóstico** (hecha; falta comprobarla en el celular): corre la suite de contrato del driver en el celular, toma una foto
       y guarda su SHA-256, programa tres notificaciones seguidas con sonido.
-- [ ] Llave de firma de release creada **una sola vez** y guardada en secretos de GitHub (el dueño guarda
+- [ ] Llave de firma de release creada **una sola vez** y guardada en secretos de GitHub (creada y entregada al dueño; falta que él cargue los 4 secretos) (el dueño guarda
       una copia). `android.yml` compila y firma el APK y lo deja como artefacto del workflow.
-- [ ] Instrucciones de instalación.
+- [x] Instrucciones de instalación ([`INSTALAR-APK.md`](INSTALAR-APK.md)).
 
 **Listo cuando:** en el celular del banquero (modelo y versión de Android anotados), el autodiagnóstico
 pasa, la foto se guarda, y las tres notificaciones suenan **con la pantalla apagada**.

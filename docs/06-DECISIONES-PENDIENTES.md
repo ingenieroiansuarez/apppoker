@@ -20,4 +20,4 @@ Decisiones ya tomadas: #2 (repo `ingenieroiansuarez/apppoker`, público para que
 | 12 | ¿Sellar en blockchain también las partidas anteriores a la fase 2? | Fase 2 | Sí |
 | 13 | **(v2)** ¿Entre quiénes se reparte un gasto? | H2 | Entre los jugadores sentados en la mesa cuando se registra el gasto (el banquero puede ajustar la lista). Quien ya se fue no paga lo que se pidió después |
 | 14 | **(v2)** Si el banquero o la casa no juegan, ¿comparten los gastos? | H2 | No: solo los jugadores de la partida |
-| 15 | **(v2)** Celular del banquero (modelo y versión de Android) para probar el APK | H1 | (el dueño lo dice) |
+| 15 | **(v2)** Celular del banquero (modelo y versión de Android) para probar el APK | H1 | **Respondida:** Samsung Galaxy Z Flip7 (SM-F766B), Android 17, One UI 9.0 |

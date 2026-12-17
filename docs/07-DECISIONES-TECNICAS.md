@@ -112,3 +112,19 @@ Un agente revisor atacó el plan. Lo que se adoptó:
 
 Lo que se ajustó o descartó: `audit_log` encadenado (ver DT-007); la cobertura de `apps/app` no tiene
 umbral numérico (DT-008); se mantiene `exactOptionalPropertyTypes`.
+
+## DT-011 — El APK (H1) (2026-12-17)
+
+| Tema | Decisión |
+|---|---|
+| Node | **Node 24 LTS**: la CLI de Capacitor 9 lo exige. |
+| Capacitor | 9.2.0, con `@capacitor-community/sqlite` 9.0.0, `camera` 9.0.1, `filesystem` 9.0.0 y `local-notifications` 9.0.0, todos fijados. `appId` `co.cuentaspoker.app`, que no cambia nunca. |
+| SDK | `minSdk` 26 (Android 8), `compileSdk`/`targetSdk` 37. |
+| Firma | Llave RSA 4096 (PKCS12, alias `cuentas-poker`), creada una sola vez. Vive en 4 secretos del repo (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) y el dueño guarda una copia. `build.gradle` la lee de variables de entorno. `.gitignore` excluye `*.jks` y `*.keystore`. |
+| CI del APK | `android.yml` compila, firma, verifica con `apksigner` y sube el APK como artefacto (30 días). `versionCode` es el número de corrida, así cada APK actualiza al anterior. **No publica Releases.** |
+| Driver nativo | `CapacitorSqliteDriver` pasa siempre `transaction = false` al plugin, porque las transacciones son de `UnitOfWork`. Los guiones se parten con `splitSqlStatements` antes de llegar al plugin, porque su heurística daña los triggers de varias líneas y lo que siga a `--`. Se niega a mandar un texto con `--` o un salto de línea. |
+| Bases del autodiagnóstico | Cada chequeo usa una base nueva con nombre único y se borra al final. Nunca toca la base de la plata. |
+| Foto | Se guarda en la carpeta privada de la app (`Directory.Data`), con su SHA-256 como nombre. Se vuelve a leer y se compara la huella. No va a la galería. |
+| Alarmas | Canal `alarmas` de importancia 5 (sonido, vibración, visible con la pantalla bloqueada), `USE_EXACT_ALARM` y `allowWhileIdle`. **Para H4:** en Doze profundo, Android deja sonar `allowWhileIdle` como máximo una vez cada ~9 minutos por app. El reloj del torneo deberá usar `setAlarmClock` o un servicio en primer plano si la prueba real lo muestra. |
+| Respaldo de Android | `allowBackup="false"`: la base no se copia sola a la nube de Google. El respaldo propio llega en H2. |
+| Minificación | Apagada en H1, para no arriesgar la reflexión de los plugins. |
