@@ -67,6 +67,16 @@ export const androidDevice: DeviceServices = {
         : ['Android no dio permiso de alarmas exactas: pueden sonar tarde.'];
     return { at, warnings };
   },
+
+  async exactAlarmsAllowed(): Promise<boolean> {
+    const status = await LocalNotifications.checkExactNotificationSetting();
+    return status.exact_alarm === 'granted';
+  },
+
+  async allowExactAlarms(): Promise<boolean> {
+    const status = await LocalNotifications.changeExactNotificationSetting();
+    return status.exact_alarm === 'granted';
+  },
 };
 
 /** En el celular `readFile` devuelve base64; en la web puede devolver un Blob. */

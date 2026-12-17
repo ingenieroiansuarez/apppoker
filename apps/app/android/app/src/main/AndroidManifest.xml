@@ -47,10 +47,11 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <!-- Alarmas del reloj del torneo: exactas y con sonido, aun con la pantalla apagada. -->
+    <!-- Alarmas del reloj del torneo: exactas y con sonido, aun con la pantalla apagada.
+         SCHEDULE_EXACT_ALARM (no USE_EXACT_ALARM, que Google Play deja solo a despertadores y
+         calendarios): desde Android 14 el usuario lo da en Ajustes, "Alarmas y recordatorios". -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 </manifest>

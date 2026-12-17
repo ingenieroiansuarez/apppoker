@@ -73,6 +73,7 @@ export function DiagnosticsScreen({
           <OnlyOnPhone />
         ) : (
           <>
+            <ExactAlarms device={device} />
             <p className="mb-3 text-sm text-ink-300">
               Programa tres notificaciones seguidas, la primera en 30 segundos. Apaga la pantalla y
               espera: deben sonar las tres.
@@ -106,6 +107,50 @@ function Card({
       </h2>
       {children}
     </section>
+  );
+}
+
+/**
+ * Desde Android 14 la app no puede poner alarmas exactas hasta que el usuario lo permita. Sin ese
+ * permiso el reloj del torneo puede sonar tarde, así que se pide aquí, con calma, antes de la noche.
+ */
+function ExactAlarms({ device }: { readonly device: DeviceServices }): React.JSX.Element | null {
+  const [allowed, setAllowed] = useState<boolean | 'unknown'>('unknown');
+  useEffect(() => {
+    let alive = true;
+    device.exactAlarmsAllowed().then(
+      (value) => {
+        if (alive) setAllowed(value);
+      },
+      () => {
+        if (alive) setAllowed('unknown');
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [device]);
+  if (allowed === 'unknown') return null;
+  if (allowed) {
+    return (
+      <p className="mb-3 text-sm text-felt-300">✅ Android deja sonar las alarmas a tiempo.</p>
+    );
+  }
+  return (
+    <div className="mb-4 space-y-2">
+      <p className="text-sm text-chip-300">
+        ⚠️ Android todavía no deja a la app poner alarmas exactas: el reloj del torneo puede sonar
+        tarde.
+      </p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          device.allowExactAlarms().then(setAllowed, () => undefined);
+        }}
+      >
+        Permitir alarmas a tiempo
+      </Button>
+    </div>
   );
 }
 
