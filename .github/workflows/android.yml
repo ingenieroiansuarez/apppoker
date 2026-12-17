@@ -55,13 +55,14 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::No hay llave de firma (por ejemplo, en un PR desde un fork). El APK sale sin firmar."
+            echo "::warning::No hay llave de release: se compila una versión DE PRUEBA firmada con la llave de desarrollo."
             exit 0
           fi
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - name: Compilar el APK de release
+        if: env.ANDROID_KEYSTORE_PATH != ''
         working-directory: apps/app/android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -77,6 +78,37 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
           mkdir -p out
           cp "$APK" "out/cuentas-poker-$APP_VERSION_NAME.apk"
+
+      # Sin llave de release: APK de prueba firmado con la llave de desarrollo de Android.
+      # Esa llave no protege nada (es la de depuración), pero se guarda en la caché de
+      # Actions, nunca en el repo, para que cada APK de prueba actualice al anterior.
+      # Para pasar al APK de release hay que desinstalar el de prueba (firmas distintas).
+      - name: Recuperar la llave de desarrollo
+        if: env.ANDROID_KEYSTORE_PATH == ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
+      - name: Compilar el APK de prueba
+        if: env.ANDROID_KEYSTORE_PATH == ''
+        working-directory: apps/app/android
+        run: |
+          ./gradlew --no-daemon assembleDebug
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$APK" "$GITHUB_WORKSPACE/out/cuentas-poker-PRUEBA-$APP_VERSION_NAME.apk"
+
+      - name: Subir el APK de prueba
+        if: env.ANDROID_KEYSTORE_PATH == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: cuentas-poker-PRUEBA-${{ env.APP_VERSION_NAME }}
+          path: out/*.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Borrar la llave del runner
         if: always()
