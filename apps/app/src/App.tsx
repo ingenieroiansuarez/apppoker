@@ -9,7 +9,7 @@ import {
   type BackupFiles,
   type BackupMemory,
 } from './backups';
-import { ChipMark, Icon, Splash, type IconName } from './brand';
+import { ChipMark, Icon, Splash, splashSeenBefore, type IconName } from './brand';
 import { ContactsProvider, type ContactPicker } from './contacts';
 import { DepsProvider, PhotosProvider } from './deps-context';
 import { HandOverModeProvider } from './hand-over-mode';
@@ -82,6 +82,7 @@ export function App({
   );
   const [gate, setGate] = useState<Gate>({ kind: 'loading' });
   const [splash, setSplash] = useState(showSplash);
+  const [shortSplash] = useState(() => showSplash && splashSeenBefore());
   const [tab, setTab] = useState<TabId>('sessions');
   useScreenChange(`${gate.kind}:${tab}`);
   useBackHandler(
@@ -219,6 +220,7 @@ export function App({
                 </div>
                 {splash ? (
                   <Splash
+                    short={shortSplash}
                     onDone={() => {
                       setSplash(false);
                     }}

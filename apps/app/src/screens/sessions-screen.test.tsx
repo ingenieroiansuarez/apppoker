@@ -14,9 +14,12 @@ import { DepsProvider, PhotosProvider } from '../deps-context';
 import type { Photos } from '../photos';
 import { testDeps, testPhotos } from '../testing/test-deps';
 import { chipsFor } from './new-cash-game-screen';
-import { SessionsScreen } from './sessions-screen';
+import { forgetLastSession, SessionsScreen } from './sessions-screen';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetLastSession();
+});
 
 const click = (name: string | RegExp): void => {
   fireEvent.click(screen.getByRole('button', { name }));
@@ -409,6 +412,28 @@ describe('llegadas y salidas', () => {
 });
 
 describe('lista de mesas', () => {
+  it('al cambiar de pestaña y volver, abre la mesa que estaba a la vista', async () => {
+    const deps = await setup(['Ana']);
+    await openTable(['Ana']);
+    cleanup();
+    render(
+      <DepsProvider value={deps}>
+        <PhotosProvider value={testPhotos()}>
+          <SessionsScreen />
+        </PhotosProvider>
+      </DepsProvider>,
+    );
+    expect(await screen.findByRole('button', { name: '← Mesas' })).toBeDefined();
+    click('← Mesas');
+    cleanup();
+    render(
+      <DepsProvider value={deps}>
+        <SessionsScreen />
+      </DepsProvider>,
+    );
+    expect(await screen.findByRole('button', { name: 'Nueva mesa libre' })).toBeDefined();
+  });
+
   it('la mesa abierta aparece en "Esta noche" y se vuelve a abrir', async () => {
     await setup(['Ana']);
     await openTable(['Ana']);

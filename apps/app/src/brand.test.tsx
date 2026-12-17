@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChipMark, Splash, SPLASH_MS } from './brand';
+import { ChipMark, SHORT_SPLASH_MS, Splash, SPLASH_MS, splashSeenBefore } from './brand';
 import { seatPosition } from './screens/session-screen';
 import { avatarTone, initials, StepChips } from './ui';
 
@@ -32,6 +32,34 @@ describe('la entrada', () => {
       vi.advanceTimersByTime(1);
     });
     expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('después de la primera vez es corta', () => {
+    const onDone = vi.fn();
+    render(<Splash onDone={onDone} short />);
+    act(() => {
+      vi.advanceTimersByTime(SHORT_SPLASH_MS);
+    });
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('recuerda si ya se vio; sin almacenamiento, la muestra completa', () => {
+    const saved = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        saved.set(key, value);
+      },
+    };
+    expect(splashSeenBefore(storage)).toBe(false);
+    expect(splashSeenBefore(storage)).toBe(true);
+    const broken = {
+      getItem: () => {
+        throw new Error('sin almacenamiento');
+      },
+      setItem: () => undefined,
+    };
+    expect(splashSeenBefore(broken)).toBe(false);
   });
 
   it('se salta con un toque', () => {
