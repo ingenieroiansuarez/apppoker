@@ -38,3 +38,17 @@ export async function discardScratchDatabases(): Promise<void> {
     }
   }
 }
+
+/** El nombre de la base de la plata. No se cambia nunca: cambiarlo dejaría los datos atrás. */
+export const MAIN_DATABASE = 'cuentas_poker';
+
+/** Abre (o crea) la base de la plata, que vive en el almacenamiento privado de la app. */
+export async function openMainDatabase(): Promise<SqlDriver> {
+  const existing = await sqlite.isConnection(MAIN_DATABASE, false);
+  const connection =
+    existing.result === true
+      ? await sqlite.retrieveConnection(MAIN_DATABASE, false)
+      : await sqlite.createConnection(MAIN_DATABASE, false, 'no-encryption', 1, false);
+  if ((await connection.isDBOpen()).result !== true) await connection.open();
+  return new CapacitorSqliteDriver(connection);
+}

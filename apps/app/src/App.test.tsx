@@ -1,113 +1,165 @@
+import { getSettings, setBankerPin, type Dependencies } from '@poker/application';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import type { DeviceServices } from './device';
-import type { CheckResult } from './self-test';
+import { testDeps, testPhotos } from './testing/test-deps';
 
 afterEach(cleanup);
 
-const ok = (name: string): CheckResult => ({ name, ok: true, detail: null });
+const pending = () => new Promise<never>(() => undefined);
 
-describe('pantalla inicial', () => {
-  it('muestra el nombre y un monto en formato colombiano', () => {
-    render(<App runSelfTest={() => new Promise(() => undefined)} />);
-    expect(screen.getByRole('heading', { name: 'Cuentas Póker' })).toBeDefined();
-    expect(screen.getByText(/\$1\.250\.000/)).toBeDefined();
-    expect(screen.getByRole('status').textContent).toBe('Revisando la base de datos…');
+function typePin(pin: string): void {
+  for (const digit of pin) fireEvent.click(screen.getByRole('button', { name: digit }));
+}
+
+async function renderApp(deps?: Dependencies): Promise<Dependencies> {
+  const ready = deps ?? (await testDeps());
+  render(<App deps={ready} photos={testPhotos()} runSelfTest={pending} />);
+  return ready;
+}
+
+describe('la puerta de la app', () => {
+  it('la primera vez pide crear el PIN dos veces y abre la app', async () => {
+    const deps = await renderApp();
+    await screen.findByText('Crea tu PIN de banquero');
+    typePin('2580');
+    await screen.findByText('Escríbelo otra vez');
+    typePin('2580');
+    expect(await screen.findByRole('navigation', { name: 'Secciones' })).toBeDefined();
+    expect((await getSettings(deps)).banker.pin).not.toBeNull();
   });
 
-  it('cuando todo pasa, lo dice', async () => {
-    render(<App runSelfTest={() => Promise.resolve([ok('uno'), ok('dos')])} />);
-    expect((await screen.findByText(/Todo bien/)).textContent).toBe(
-      'Todo bien: 2 de 2 chequeos pasaron.',
-    );
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  it('si la confirmación no coincide, vuelve a empezar', async () => {
+    await renderApp();
+    await screen.findByText('Crea tu PIN de banquero');
+    typePin('2580');
+    await screen.findByText('Escríbelo otra vez');
+    typePin('1111');
+    expect((await screen.findByRole('alert')).textContent).toBe('No coinciden. Empieza otra vez.');
+    expect(screen.getByText('Crea tu PIN de banquero')).toBeDefined();
   });
 
-  it('cuando algo falla, muestra cuál y por qué', async () => {
-    const results = [ok('uno'), { name: 'dos', ok: false, detail: 'se rompió' }];
-    render(<App runSelfTest={() => Promise.resolve(results)} />);
-    expect((await screen.findByText(/Fallaron/)).textContent).toBe('Fallaron 1 de 2 chequeos.');
-    expect(screen.getByText('se rompió')).toBeDefined();
+  it('con PIN arranca bloqueada; el PIN malo no abre y el bueno sí', async () => {
+    const deps = await testDeps();
+    await setBankerPin(deps, { newPin: '2580', currentPin: null });
+    await renderApp(deps);
+    await screen.findByText('Escribe tu PIN de banquero');
+    typePin('1234');
+    expect((await screen.findByText(/PIN incorrecto/)).textContent).toContain('PIN incorrecto');
+    expect(screen.queryByRole('navigation')).toBeNull();
+    typePin('2580');
+    expect(await screen.findByRole('navigation', { name: 'Secciones' })).toBeDefined();
   });
 
-  it('si no se puede ni abrir la base, avisa', async () => {
-    render(<App runSelfTest={() => Promise.reject(new Error('sin wasm'))} />);
-    expect((await screen.findByRole('alert')).textContent).toContain('sin wasm');
+  it('el botón Borrar quita el último dígito', async () => {
+    await renderApp();
+    await screen.findByText('Crea tu PIN de banquero');
+    typePin('25');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('2 de 4 dígitos');
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar' }));
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('1 de 4 dígitos');
   });
 });
 
-describe('foto y alarmas', () => {
-  const pending = () => new Promise<never>(() => undefined);
-  const device = (overrides: Partial<DeviceServices> = {}): DeviceServices => ({
-    takeAndStorePhoto: () =>
-      Promise.resolve({
-        path: 'fotos/x.jpg',
-        bytes: 204_800,
-        sha256: 'ab'.repeat(32),
-        verified: true,
-      }),
-    scheduleTestAlarms: () =>
-      Promise.resolve({
-        at: [new Date('2026-12-17T01:00:30Z'), new Date('2026-12-17T01:00:40Z')],
-        warnings: [],
-      }),
-    ...overrides,
+async function openApp(): Promise<Dependencies> {
+  const deps = await testDeps();
+  await setBankerPin(deps, { newPin: '2580', currentPin: null });
+  await renderApp(deps);
+  await screen.findByText('Escribe tu PIN de banquero');
+  typePin('2580');
+  await screen.findByRole('navigation', { name: 'Secciones' });
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  return deps;
+}
+
+describe('ajustes', () => {
+  it('muestra los valores por defecto: $100.000 de cuota y 10.000 fichas por $100.000', async () => {
+    await openApp();
+    const fee = await screen.findByLabelText<HTMLInputElement>('Cuota de la casa por noche');
+    expect(fee.value).toBe('100.000');
+    expect(screen.getByText('$100.000 son 10.000 fichas.')).toBeDefined();
   });
 
-  it('en la web dice que es solo en el celular', () => {
-    render(<App runSelfTest={pending} />);
-    expect(screen.getAllByText('Solo en el celular.')).toHaveLength(2);
+  it('guarda los cambios en la base', async () => {
+    const deps = await openApp();
+    fireEvent.change(await screen.findByLabelText('Nombre de la casa'), {
+      target: { value: 'Donde Iván' },
+    });
+    fireEvent.change(screen.getByLabelText('Valor de la ficha (mesa libre)'), {
+      target: { value: '1.000' },
+    });
+    fireEvent.change(screen.getByLabelText('Nequi'), { target: { value: ' 300 000 0000 ' } });
+    expect(screen.getByText('$100.000 son 100 fichas.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar ajustes' }));
+    expect(await screen.findByText('Guardado.')).toBeDefined();
+    const settings = await getSettings(deps);
+    expect(settings.houseName).toBe('Donde Iván');
+    expect(settings.defaultChipValue).toBe(1000);
+    expect(settings.accounts.nequi).toBe('300 000 0000');
   });
 
-  it('toma la foto y muestra su SHA-256 verificada', async () => {
-    render(<App runSelfTest={pending} device={device()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tomar foto de prueba' }));
-    expect(await screen.findByText('✅ Foto guardada y verificada.')).toBeDefined();
-    expect(screen.getByText(`SHA-256: ${'ab'.repeat(32)}`)).toBeDefined();
-    expect(screen.getByText('fotos/x.jpg · 200 KB')).toBeDefined();
+  it('no guarda un nombre vacío y dice qué revisar', async () => {
+    await openApp();
+    fireEvent.change(await screen.findByLabelText('Nombre de la casa'), {
+      target: { value: '  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar ajustes' }));
+    expect((await screen.findByText(/Revisa/)).textContent).toBe('Revisa el nombre de la casa.');
   });
 
-  it('avisa si la foto guardada no coincide', async () => {
-    const photo = { path: 'p', bytes: 1, sha256: 'cd', verified: false };
-    render(
-      <App
-        runSelfTest={pending}
-        device={device({ takeAndStorePhoto: () => Promise.resolve(photo) })}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Tomar foto de prueba' }));
-    expect(await screen.findByText(/no coincide/)).toBeDefined();
+  it('pide la cuota si se borra', async () => {
+    await openApp();
+    fireEvent.change(await screen.findByLabelText('Cuota de la casa por noche'), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar ajustes' }));
+    expect(await screen.findByText(/Escribe la cuota/)).toBeDefined();
   });
 
-  it('programa las alarmas y muestra la hora de Bogotá y los avisos', async () => {
-    const alarms = {
-      at: [new Date('2026-12-17T01:00:30Z')],
-      warnings: ['pueden sonar tarde'],
+  it('cambia el PIN pidiendo el actual, y bloquear vuelve a pedirlo', async () => {
+    const deps = await openApp();
+    const before = (await getSettings(deps)).banker.pin;
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar PIN de banquero' }));
+    await screen.findByText('Escribe tu PIN actual');
+    typePin('2580');
+    await screen.findByText('Escribe el PIN nuevo');
+    typePin('1357');
+    await screen.findByText('Escríbelo otra vez');
+    typePin('1357');
+    await screen.findByRole('navigation', { name: 'Secciones' });
+    expect((await getSettings(deps)).banker.pin).not.toEqual(before);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Bloquear la app' }));
+    await screen.findByText('Escribe tu PIN de banquero');
+    typePin('1357');
+    expect(await screen.findByRole('navigation', { name: 'Secciones' })).toBeDefined();
+  });
+
+  it('cambiar el PIN con el actual malo no lo cambia', async () => {
+    await openApp();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar PIN de banquero' }));
+    typePin('0000');
+    typePin('1357');
+    typePin('1357');
+    expect((await screen.findByText(/PIN incorrecto/)).textContent).toContain('PIN incorrecto');
+    expect(screen.getByText('Escribe tu PIN actual')).toBeDefined();
+  });
+
+  it('la pestaña Diagnóstico muestra el autodiagnóstico', async () => {
+    await openApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Diagnóstico' }));
+    expect(await screen.findByText('Autodiagnóstico')).toBeDefined();
+  });
+});
+
+describe('si la base no abre', () => {
+  it('lo dice', async () => {
+    const deps = await testDeps();
+    const broken: Dependencies = {
+      ...deps,
+      uow: { run: () => Promise.reject(new Error('disco lleno')) },
     };
-    render(
-      <App
-        runSelfTest={pending}
-        device={device({ scheduleTestAlarms: () => Promise.resolve(alarms) })}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Programar 3 alarmas' }));
-    // 01:00:30 UTC son las 8:00:30 p. m. del día anterior en Bogotá.
-    expect((await screen.findByText(/Programadas/)).textContent).toMatch(/8:00:30/);
-    expect(screen.getByText(/pueden sonar tarde/)).toBeDefined();
-  });
-
-  it('mientras trabaja desactiva el botón, y si falla muestra el error', async () => {
-    let fail: (error: Error) => void = () => undefined;
-    const photo = () =>
-      new Promise<never>((_, reject) => {
-        fail = reject;
-      });
-    render(<App runSelfTest={pending} device={device({ takeAndStorePhoto: photo })} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tomar foto de prueba' }));
-    const button = screen.getByRole('button', { name: 'Un momento…' });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    fail(new Error('Sin permiso de cámara.'));
-    expect((await screen.findByRole('alert')).textContent).toBe('Sin permiso de cámara.');
+    render(<App deps={broken} photos={testPhotos()} runSelfTest={pending} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('disco lleno');
   });
 });
