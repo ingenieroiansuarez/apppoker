@@ -2,6 +2,7 @@ import {
   addNumberedPlayer,
   addPlayerToSession,
   getSessionView,
+  getSettings,
   listPlayers,
   numberedName,
   recordPlayerLeft,
@@ -9,6 +10,7 @@ import {
   undoPlayerLeft,
   updatePlayer,
   voidTransaction,
+  type BankAccounts,
   type Player,
   type Purchase,
   type SessionPlayerView,
@@ -18,6 +20,7 @@ import {
 import {
   chipsInPlay,
   formatPesos,
+  reconcileAccounts,
   isUnresolved,
   transactionStatus,
   type PaymentMethod,
@@ -30,6 +33,7 @@ import { BACK_LEVEL, useBackHandler } from '../back-button';
 import { tapsHeld, useScreenChange } from '../screen-change';
 import { useDeps } from '../deps-context';
 import {
+  formatTime,
   formatWhen,
   KIND_LABEL,
   METHOD_LABEL,
@@ -74,7 +78,6 @@ export function nextPurchase(view: SessionView, playerId: string): TransactionKi
 type Panel =
   | { readonly kind: 'table' }
   | { readonly kind: 'player'; readonly playerId: string }
-  | { readonly kind: 'method'; readonly playerId: string; readonly purchase: TransactionKind }
   | { readonly kind: 'flow'; readonly transactionId: string }
   | { readonly kind: 'leave'; readonly playerId: string }
   | { readonly kind: 'undo-leave'; readonly playerId: string }
@@ -101,7 +104,7 @@ export function SessionScreen({
       ? null
       : () => {
           setPanel(
-            panel.kind === 'method' || panel.kind === 'leave' || panel.kind === 'undo-leave'
+            panel.kind === 'leave' || panel.kind === 'undo-leave'
               ? { kind: 'player', playerId: panel.playerId }
               : { kind: 'table' },
           );
@@ -109,6 +112,16 @@ export function SessionScreen({
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [seating, setSeating] = useState(false);
+  const [accounts, setAccounts] = useState<BankAccounts | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getSettings(deps).then((settings) => {
+      if (active) setAccounts(settings.accounts);
+    });
+    return () => {
+      active = false;
+    };
+  }, [deps]);
 
   const apply = useCallback((result: Awaited<ReturnType<typeof getSessionView>>) => {
     if (result.ok) setView(result.value);
@@ -148,6 +161,32 @@ export function SessionScreen({
   const open = view.session.status === 'open';
   const simple = view.session.simple;
 
+  /** Registra la compra con el medio escogido; en la mesa sencilla queda autorizada de una vez. */
+  const buy = async (
+    playerId: string,
+    purchase: TransactionKind,
+    method: PaymentMethod,
+  ): Promise<string | null> => {
+    const result = await registerTransaction(deps, {
+      sessionId,
+      playerId,
+      kind: purchase,
+      method,
+      photoSha256: null,
+    });
+    if (!result.ok) return messageFor(result.error);
+    if (simple) {
+      // Mesa sencilla: queda autorizada de una vez (docs/03).
+      backToTable(
+        `${nameOf(playerId)}: ${KIND_LABEL[purchase].toLowerCase()} anotada. Entrégale ${groupThousands(result.value.chips)} fichas.`,
+      );
+      return null;
+    }
+    await reload();
+    setPanel({ kind: 'flow', transactionId: result.value.id });
+    return null;
+  };
+
   switch (panel.kind) {
     case 'player': {
       const seat = view.players.find((p) => p.player.id === panel.playerId);
@@ -162,9 +201,8 @@ export function SessionScreen({
             await reload();
             return null;
           }}
-          onBuy={(purchase) => {
-            setPanel({ kind: 'method', playerId: seat.player.id, purchase });
-          }}
+          accounts={accounts}
+          onBuy={(purchase, method) => buy(seat.player.id, purchase, method)}
           onContinue={(transactionId) => {
             setPanel({ kind: 'flow', transactionId });
           }}
@@ -180,40 +218,6 @@ export function SessionScreen({
         />
       );
     }
-    case 'method':
-      return (
-        <MethodPicker
-          title={`${nameOf(panel.playerId)}: ${KIND_LABEL[panel.purchase].toLowerCase()} de ${formatPesos(
-            (panel.purchase === 'buy_in'
-              ? view.session.buyIn
-              : (view.session.rebuy ?? view.session.buyIn)
-            ).amount,
-          )}`}
-          onPick={async (method) => {
-            const result = await registerTransaction(deps, {
-              sessionId,
-              playerId: panel.playerId,
-              kind: panel.purchase,
-              method,
-              photoSha256: null,
-            });
-            if (!result.ok) return messageFor(result.error);
-            if (simple) {
-              // Mesa sencilla: queda autorizada de una vez (docs/03).
-              backToTable(
-                `${nameOf(panel.playerId)}: ${KIND_LABEL[panel.purchase].toLowerCase()} anotada. Entrégale ${groupThousands(result.value.chips)} fichas.`,
-              );
-              return null;
-            }
-            await reload();
-            setPanel({ kind: 'flow', transactionId: result.value.id });
-            return null;
-          }}
-          onCancel={() => {
-            setPanel({ kind: 'player', playerId: panel.playerId });
-          }}
-        />
-      );
     case 'flow': {
       const transaction = view.transactions.find((t) => t.id === panel.transactionId);
       if (transaction === undefined) throw new Error(`Movimiento ${panel.transactionId} no existe`);
@@ -373,6 +377,8 @@ export function SessionScreen({
         </Section>
       )}
 
+      <LiveCount view={view} />
+
       <Section title={`Jugadores (${String(view.players.length)})`}>
         <ul className="flex flex-col gap-2">
           {view.players.map((p) => (
@@ -447,18 +453,30 @@ export function SessionScreen({
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {[...view.transactions].reverse().map((t) => (
-              <TransactionRow
-                key={t.id}
-                transaction={t}
-                name={nameOf(t.playerId)}
-                canVoid={open && authorized.includes(t)}
-                onVoid={() => {
-                  setNotice(null);
-                  setPanel({ kind: 'void', transactionId: t.id });
-                }}
-              />
-            ))}
+            {timeline(view).map((entry) =>
+              entry.kind === 'transaction' ? (
+                <TransactionRow
+                  key={entry.transaction.id}
+                  transaction={entry.transaction}
+                  name={nameOf(entry.transaction.playerId)}
+                  canVoid={open && authorized.includes(entry.transaction)}
+                  onVoid={() => {
+                    setNotice(null);
+                    setPanel({ kind: 'void', transactionId: entry.transaction.id });
+                  }}
+                />
+              ) : (
+                <li
+                  key={`left-${entry.seat.player.id}`}
+                  className="rounded-2xl bg-ink-850 px-3 py-2.5 text-sm text-ivory-100"
+                >
+                  {formatTime(entry.at)} · {entry.seat.player.name} se fue con{' '}
+                  {groupThousands(entry.seat.seat.finalChips ?? 0)} fichas
+                  <br />
+                  <span className="text-ink-300">Se le paga al cierre</span>
+                </li>
+              ),
+            )}
           </ul>
         )}
       </Section>
@@ -548,6 +566,70 @@ function PokerTable({
   );
 }
 
+type TimelineEntry =
+  | { readonly kind: 'transaction'; readonly at: number; readonly transaction: SessionTransaction }
+  | { readonly kind: 'left'; readonly at: number; readonly seat: SessionPlayerView };
+
+/** Movimientos y salidas de la noche, lo más reciente arriba. */
+export function timeline(view: SessionView): TimelineEntry[] {
+  const entries: TimelineEntry[] = view.transactions.map((transaction) => ({
+    kind: 'transaction',
+    at: transaction.createdAt,
+    transaction,
+  }));
+  for (const seat of view.players) {
+    if (seat.seat.leftAt !== null) entries.push({ kind: 'left', at: seat.seat.leftAt, seat });
+  }
+  // Estable: con la misma hora, se respeta el orden de llegada.
+  return entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => b.entry.at - a.entry.at || b.index - a.index)
+    .map(({ entry }) => entry);
+}
+
+/**
+ * El cuadre en vivo (revisión de QA, punto 20): cuánto entró por cada medio y cuántas fichas hay en
+ * juego. Usa el mismo cuadre de `core` que el cierre, sin pagos todavía.
+ */
+function LiveCount({ view }: { readonly view: SessionView }): React.JSX.Element {
+  const { lines, total } = reconcileAccounts({
+    transactions: view.transactions,
+    payouts: [],
+    expenses: [],
+    previousDebtPayments: [],
+  });
+  const inPlay = chipsInPlay(
+    view.transactions,
+    view.players.flatMap((p) => (p.seat.leftAt === null ? [] : [p.seat.finalChips ?? 0])),
+  );
+  return (
+    <Section title="Cuadre de esta noche">
+      <dl className="grid grid-cols-2 gap-2 text-sm">
+        {lines.map((line) => (
+          <div key={line.method} className="rounded-2xl bg-ink-850 px-3 py-2">
+            <dt className="text-ink-300">{METHOD_LABEL[line.method]}</dt>
+            <dd className="font-display text-lg font-bold break-all text-ivory-50 tabular">
+              {formatPesos(line.collected)}
+            </dd>
+          </div>
+        ))}
+        <div className="rounded-2xl border border-felt-500/30 bg-felt-900/40 px-3 py-2">
+          <dt className="text-felt-300">Total</dt>
+          <dd className="font-display text-lg font-bold break-all text-ivory-50 tabular">
+            {formatPesos(total)}
+          </dd>
+        </div>
+        <div className="rounded-2xl bg-ink-850 px-3 py-2">
+          <dt className="text-ink-300">Fichas en juego</dt>
+          <dd className="font-display text-lg font-bold break-all text-ivory-50 tabular">
+            {groupThousands(inPlay)}
+          </dd>
+        </div>
+      </dl>
+    </Section>
+  );
+}
+
 function SeatBadge({ seat }: { readonly seat: SessionPlayerView }): React.JSX.Element | null {
   if (seat.blocked) return <Badge tone="blocked">BLOQUEADO</Badge>;
   if (seat.seat.leftAt !== null) {
@@ -571,9 +653,12 @@ function TransactionRow({
   const struck = status === 'rejected' || status === 'voided';
   return (
     <li className="flex items-center justify-between gap-2 rounded-2xl bg-ink-850 px-3 py-2.5 text-sm">
-      <span className={struck ? 'text-ink-400 line-through' : 'text-ivory-100'}>
-        {formatWhen(transaction.createdAt)} · {name} · {KIND_LABEL[transaction.kind]}{' '}
-        {formatPesos(transaction.amount)} · {METHOD_LABEL[transaction.method]}
+      <span>
+        {/* Lo que no cuenta va tachado; el motivo no, para que se lea. */}
+        <span className={struck ? 'text-ink-400 line-through' : 'text-ivory-100'}>
+          {formatTime(transaction.createdAt)} · {name} · {KIND_LABEL[transaction.kind]}{' '}
+          {formatPesos(transaction.amount)} · {METHOD_LABEL[transaction.method]}
+        </span>
         <br />
         <span
           className={
@@ -605,6 +690,7 @@ function PlayerPanel({
   view,
   seat,
   onRename,
+  accounts,
   onBuy,
   onContinue,
   onLeave,
@@ -615,7 +701,9 @@ function PlayerPanel({
   readonly seat: SessionPlayerView;
   /** Mesa sencilla: ponerle nombre al número. Devuelve el error o null. */
   readonly onRename: (name: string, phone: string | null) => Promise<string | null>;
-  readonly onBuy: (purchase: TransactionKind) => void;
+  readonly accounts: BankAccounts | null;
+  /** Compra con ese medio. Devuelve el error o null. */
+  readonly onBuy: (purchase: TransactionKind, method: PaymentMethod) => Promise<string | null>;
   readonly onContinue: (transactionId: string) => void;
   readonly onLeave: () => void;
   readonly onUndoLeave: () => void;
@@ -670,19 +758,16 @@ function PlayerPanel({
               {purchase === null ? (
                 <p className="text-sm text-ink-400">Esta mesa no permite recargas.</p>
               ) : (
-                <Button
-                  onClick={() => {
-                    onBuy(purchase);
-                  }}
-                >
-                  {KIND_LABEL[purchase]} de{' '}
-                  {formatPesos(
+                <MethodPicker
+                  title={`${KIND_LABEL[purchase]} de ${formatPesos(
                     (purchase === 'buy_in'
                       ? view.session.buyIn
                       : (view.session.rebuy ?? view.session.buyIn)
                     ).amount,
-                  )}
-                </Button>
+                  )}`}
+                  accounts={accounts}
+                  onPick={(method) => onBuy(purchase, method)}
+                />
               )}
               <Button variant="secondary" icon="exit" onClick={onLeave}>
                 Se va de la mesa
@@ -780,44 +865,55 @@ const METHOD_ICON: Record<PaymentMethod, IconName> = {
   bank: 'bank',
 };
 
+/** El número de la cuenta de ese medio, para dictárselo al jugador (docs/01). */
+export function accountFor(method: PaymentMethod, accounts: BankAccounts | null): string | null {
+  if (accounts === null || method === 'cash') return null;
+  return accounts[method];
+}
+
+/** "¿Cómo pagó?": un toque por medio, con el número de la cuenta a la vista. */
 function MethodPicker({
   title,
+  accounts,
   onPick,
-  onCancel,
 }: {
   readonly title: string;
+  readonly accounts: BankAccounts | null;
   readonly onPick: (method: PaymentMethod) => Promise<string | null>;
-  readonly onCancel: () => void;
 }): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <Section title={title}>
-      <p className="mb-3 text-sm text-ink-300">¿Cómo pagó?</p>
+    <div role="group" aria-label={title} className="flex flex-col gap-3">
+      <p className="font-display text-lg font-bold text-ivory-50">{title}</p>
+      <p className="text-sm text-ink-300">¿Cómo pagó?</p>
       <div className="grid grid-cols-2 gap-3">
-        {METHODS.map((method) => (
-          <button
-            key={method}
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              if (tapsHeld()) return;
-              void runBusy(setBusy, setError, () => onPick(method));
-            }}
-            className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-ink-800 to-ink-900 text-lg font-bold text-ivory-50 transition-transform active:scale-95 active:border-felt-500/60 disabled:opacity-50"
-          >
-            <Icon name={METHOD_ICON[method]} size={26} className="text-felt-300" />
-            {METHOD_LABEL[method]}
-          </button>
-        ))}
+        {METHODS.map((method) => {
+          const account = accountFor(method, accounts);
+          return (
+            <button
+              key={method}
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (tapsHeld()) return;
+                void runBusy(setBusy, setError, () => onPick(method));
+              }}
+              className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-ink-800 to-ink-900 px-2 text-lg font-bold text-ivory-50 transition-transform active:scale-95 active:border-felt-500/60 disabled:opacity-50"
+            >
+              <Icon name={METHOD_ICON[method]} size={26} className="text-felt-300" />
+              {METHOD_LABEL[method]}
+              {account === null ? null : (
+                <span className="max-w-full text-sm font-semibold break-all text-ivory-300 tabular">
+                  {account}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
-      <div className="flex flex-col gap-3 pt-3">
-        <ErrorText message={error} />
-        <Button variant="secondary" onClick={onCancel}>
-          Cancelar
-        </Button>
-      </div>
-    </Section>
+      <ErrorText message={error} />
+    </div>
   );
 }
 

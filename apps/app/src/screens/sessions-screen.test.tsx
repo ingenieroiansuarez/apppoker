@@ -3,6 +3,7 @@ import {
   getSessionView,
   listSessions,
   setBankerPin,
+  updateSettings,
   type Dependencies,
 } from '@poker/application';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -73,8 +74,8 @@ async function playerConfirms(name: string, pin: string): Promise<void> {
 /** De la mesa al botón de compra del jugador, y el método. */
 async function startPurchase(name: string, method: string): Promise<void> {
   await clickSoon(new RegExp(`^\\d+${name}`));
-  await clickSoon(/^(Entrada|Recarga) de/);
-  await clickSoon(method);
+  const picker = await screen.findByRole('group', { name: /^(Entrada|Recarga) de/ });
+  fireEvent.click(within(picker).getByRole('button', { name: new RegExp(`^${method}`) }));
 }
 
 describe('fichas', () => {
@@ -166,6 +167,33 @@ describe('movimientos en la mesa', () => {
     expect(summary?.pot).toBe(100_000);
   });
 
+  it('al escoger el medio se ve la cuenta; el cuadre suma por medio y las fichas en juego', async () => {
+    const deps = await setup(['Ana', 'Beto']);
+    await updateSettings(deps, {
+      houseName: 'La casa',
+      defaultHouseFee: 100_000,
+      defaultChipValue: 10,
+      accounts: { nequi: '300 111 2222', daviplata: null, bank: 'Bancolombia 123-45' },
+    });
+    await openTable(['Ana', 'Beto']);
+    await clickSoon(/^\d+Ana/);
+    const picker = await screen.findByRole('group', { name: /^Entrada de/ });
+    expect(within(picker).getByRole('button', { name: /Nequi.*300 111 2222/ })).toBeDefined();
+    expect(within(picker).getByRole('button', { name: /Banco.*Bancolombia 123-45/ })).toBeDefined();
+    fireEvent.click(within(picker).getByRole('button', { name: /^Nequi/ }));
+    await clickSoon('Tomar foto');
+    await playerConfirms('Ana', '1111');
+    await clickSoon('La plata llegó: autorizar');
+    await screen.findByText(/Entrégale/);
+
+    const count = screen.getByRole('region', { name: 'Cuadre de esta noche' });
+    const value = (label: string) => within(count).getByText(label).nextElementSibling?.textContent;
+    expect(value('Nequi')).toBe('$100.000');
+    expect(value('Efectivo')).toBe('$0');
+    expect(value('Total')).toBe('$100.000');
+    expect(value('Fichas en juego')).toBe('10.000');
+  });
+
   it('el PIN malo no confirma y el jugador sigue bloqueado', async () => {
     await setup();
     await openTable(['Ana', 'Beto']);
@@ -207,7 +235,7 @@ describe('movimientos en la mesa', () => {
 
     // Rechazada no cuenta: Ana vuelve a poder hacer su entrada.
     await clickSoon(/^\d+Ana/);
-    expect(await screen.findByRole('button', { name: 'Entrada de $100.000' })).toBeDefined();
+    expect(await screen.findByRole('group', { name: 'Entrada de $100.000' })).toBeDefined();
     const [summary] = await listSessions(deps);
     expect(summary?.pot).toBe(0);
   });
@@ -222,7 +250,7 @@ describe('movimientos en la mesa', () => {
     await screen.findByText(/Entrégale/);
 
     await clickSoon(/^\d+Ana/);
-    expect(await screen.findByRole('button', { name: 'Recarga de $100.000' })).toBeDefined();
+    expect(await screen.findByRole('group', { name: 'Recarga de $100.000' })).toBeDefined();
     click('← La mesa');
 
     await clickSoon('Anular');
@@ -265,7 +293,7 @@ describe('llegadas y salidas', () => {
     await openTable(['Ana']);
     await clickSoon('Sentar a otro jugador');
     await clickSoon('Beto');
-    expect(await screen.findByRole('button', { name: /^Entrada de/ })).toBeDefined();
+    expect(await screen.findByRole('group', { name: /^Entrada de/ })).toBeDefined();
     const [summary] = await listSessions(deps);
     const view = await getSessionView(deps, summary?.session.id ?? '');
     expect(view.ok && view.value.players.map((p) => [p.player.name, p.seat.seat])).toEqual([
@@ -297,7 +325,7 @@ describe('llegadas y salidas', () => {
     ).toBeDefined();
     await clickSoon(/^\d+Beto/);
     expect(await screen.findByText(/Se fue con 0 fichas/)).toBeDefined();
-    expect(screen.queryByRole('button', { name: /^Entrada de/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: /^Entrada de/ })).toBeNull();
   });
 
   it('no se va con más fichas de las que hay en juego, y la salida se corrige con motivo', async () => {
@@ -322,6 +350,9 @@ describe('llegadas y salidas', () => {
     expect(screen.getByText(/Equivalen a \$80\.000/)).toBeDefined();
     click('Anotar las fichas');
     await screen.findByText('Ana se fue con 8.000 fichas. Se le paga al cierre.');
+    // La salida queda en Movimientos.
+    const moves = screen.getByRole('region', { name: 'Movimientos' });
+    expect(within(moves).getByText(/Ana se fue con 8\.000 fichas/)).toBeDefined();
 
     await clickSoon(/^\d+Ana/);
     await clickSoon('Corregir la salida');
@@ -352,7 +383,7 @@ describe('llegadas y salidas', () => {
     });
     expect(await screen.findByText(/Ana queda en BLOQUEO/)).toBeDefined();
     await clickSoon(/^\d+Beto/);
-    await screen.findByRole('button', { name: /^Entrada de/ });
+    await screen.findByRole('group', { name: /^Entrada de/ });
     act(() => {
       handleBack();
     });
