@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Ícono de Cuentas Póker: una ficha sobre paño verde. -->
+  <rect width="1024" height="1024" fill="#065f46"/>
+  <g transform="translate(512 512)">
+    <circle r="300" fill="#fafaf9"/>
+    <g fill="#b91c1c">
+      <rect x="-45" y="-300" width="90" height="95" rx="10"/>
+      <rect x="-45" y="205" width="90" height="95" rx="10"/>
+      <rect x="-300" y="-45" width="95" height="90" rx="10"/>
+      <rect x="205" y="-45" width="95" height="90" rx="10"/>
+      <g transform="rotate(45)">
+        <rect x="-45" y="-300" width="90" height="95" rx="10"/>
+        <rect x="-45" y="205" width="90" height="95" rx="10"/>
+        <rect x="-300" y="-45" width="95" height="90" rx="10"/>
+        <rect x="205" y="-45" width="95" height="90" rx="10"/>
+      </g>
+    </g>
+    <circle r="190" fill="#b91c1c"/>
+    <circle r="160" fill="none" stroke="#fafaf9" stroke-width="10" stroke-dasharray="30 22"/>
+    <text y="62" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="180" fill="#fafaf9">$</text>
+  </g>
+</svg>

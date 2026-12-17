@@ -25,19 +25,19 @@ flowchart LR
 
 ### H0 — Fundaciones
 
-- [ ] Monorepo pnpm: `apps/app`, `packages/core`, `packages/application`, `packages/storage-sqlite`, `docs`.
-- [ ] Documentos en `docs/`, `CLAUDE.md`, registro de decisiones técnicas (`07`).
-- [ ] TypeScript estricto, ESLint (type-checked), Prettier, Vitest con umbrales de cobertura, Dependabot.
-- [ ] `core`: `Pesos` y formato `$1.250.000`, reparto por residuo mayor, liquidación (mesa libre, torneo,
+- [x] Monorepo pnpm: `apps/app`, `packages/core`, `packages/application`, `packages/storage-sqlite`, `docs`.
+- [x] Documentos en `docs/`, `CLAUDE.md`, registro de decisiones técnicas (`07`).
+- [x] TypeScript estricto, ESLint (type-checked), Prettier, Vitest con umbrales de cobertura, Dependabot.
+- [x] `core`: `Pesos` y formato `$1.250.000`, reparto por residuo mayor, liquidación (mesa libre, torneo,
       gastos, netos, resultado, cuadre), cuadre por cuenta, máquinas de estado de movimientos y
       partidas, reloj de ciegas y generador, JSON canónico y huella. Casos 1–4 de `03`, casos del reloj
       y pruebas de propiedades.
-- [ ] `application`: puertos y casos de uso de mesa libre, con pruebas sobre repositorios en memoria.
-- [ ] `storage-sqlite`: `SqlDriver`, adaptador sql.js, migración 001 (tablas, `CHECK`, triggers),
+- [x] `application`: puertos y casos de uso de mesa libre, con pruebas sobre repositorios en memoria.
+- [x] `storage-sqlite`: `SqlDriver`, adaptador sql.js, migración 001 (tablas, `CHECK`, triggers),
       repositorios; suite de contrato del driver; pruebas de integridad (no se puede borrar ni editar
       una partida cerrada).
-- [ ] `apps/app`: esqueleto Vite + React + Tailwind que compila.
-- [ ] `ci.yml`: install con lockfile congelado, formato, lint, typecheck, pruebas con cobertura, build.
+- [x] `apps/app`: esqueleto Vite + React + Tailwind que compila.
+- [x] `ci.yml`: install con lockfile congelado, formato, lint, typecheck, pruebas con cobertura, build.
 
 **Listo cuando:** CI en verde; casos 1–4 y del reloj pasan; la base de pruebas rechaza borrar o editar una
 partida cerrada.
@@ -46,16 +46,23 @@ partida cerrada.
 
 Objetivo: probar lo nativo **antes** de construir pantallas sobre ello.
 
-- [ ] Capacitor Android (versión fijada, minSdk/targetSdk definidos), nombre e ícono.
-- [ ] Adaptador `SqlDriver` de Capacitor SQLite; la migración 001 corre en el celular.
-- [ ] Pantalla de **autodiagnóstico**: corre la suite de contrato del driver en el celular, toma una foto
+- [x] Capacitor Android (versión fijada, minSdk/targetSdk definidos), nombre e ícono.
+- [x] Adaptador `SqlDriver` de Capacitor SQLite; la migración 001 corre en el celular.
+- [x] Pantalla de **autodiagnóstico**: corre la suite de contrato del driver en el celular, toma una foto
       y guarda su SHA-256, programa tres notificaciones seguidas con sonido.
-- [ ] Llave de firma de release creada **una sola vez** y guardada en secretos de GitHub (el dueño guarda
-      una copia). `android.yml` compila y firma el APK y lo deja como artefacto del workflow.
-- [ ] Instrucciones de instalación.
+- [x] Llave de firma de release creada **una sola vez**; el dueño guarda una copia. `android.yml` compila
+      y firma el APK y lo deja como artefacto del workflow. **Diferido por decisión del dueño
+      (2026-12-17):** mientras se construye la app se usa el APK de prueba (llave de desarrollo). Los 4
+      secretos se cargan antes de publicar en Google Play; ese día hay que desinstalar el APK de prueba.
+- [x] Instrucciones de instalación ([`INSTALAR-APK.md`](INSTALAR-APK.md)).
 
 **Listo cuando:** en el celular del banquero (modelo y versión de Android anotados), el autodiagnóstico
 pasa, la foto se guarda, y las tres notificaciones suenan **con la pantalla apagada**.
+
+> **Cumplido el 2026-12-17** en el Galaxy Z Flip7 (Android 17), con el APK de prueba: 12 de 12, foto
+> verificada y las tres notificaciones sonaron con la pantalla apagada. Hallazgo: sonaban bajito (volumen
+> de notificaciones, sonido corto). Se cambió a un canal con el volumen de **alarma** y un sonido propio
+> de ~6 s (DT-011), y el dueño confirmó que quedó bien.
 
 ### H2 — Mesa libre de punta a punta
 
@@ -64,7 +71,7 @@ pasa, la foto se guarda, y las tres notificaciones suenan **con la pantalla apag
 - [ ] Crear mesa libre: valores, jugadores de la noche (orden de asiento).
 - [ ] Registrar entrada/recarga: jugador, medio, foto (cámara o galería, comprimida).
 - [ ] El jugador confirma con su PIN. Autorizar, rechazar y anular con motivo. **BLOQUEADO** visible.
-- [ ] Gastos con quiénes lo comparten.
+- ~~Gastos con quiénes lo comparten.~~ No van en la app: decisión del dueño (`06` #13, DT-012).
 - [ ] Salida anticipada (fichas al salir; se le paga al cierre).
 - [ ] Cierre: fichas finales, vista previa, liquidación, pagos, cuadre por cuenta, finalizar, huella.
 - [ ] Resumen por WhatsApp (con la huella) y respaldo automático al finalizar; exportar e importar.

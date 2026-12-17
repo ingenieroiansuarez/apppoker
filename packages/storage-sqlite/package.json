@@ -1,0 +1,23 @@
+{
+  "name": "@poker/storage-sqlite",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Repositorios SQLite, migraciones y triggers de integridad. sql.js para pruebas y web.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./driver-contract": "./src/testing/driver-contract.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@poker/application": "workspace:*",
+    "@poker/core": "workspace:*",
+    "sql.js": "1.17.0"
+  },
+  "devDependencies": {
+    "@types/sql.js": "1.16.1"
+  }
+}

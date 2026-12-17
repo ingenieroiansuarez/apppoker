@@ -19,7 +19,7 @@ Lee `docs/` antes de cambiar reglas. El orden de autoridad es:
 - **Nada se borra.** Se rechaza o se anula con motivo, y queda en `audit_log`. SQLite lo impide con triggers: no hay `DELETE` y una partida cerrada no admite `UPDATE`.
 - **Ningún movimiento se autoriza sin foto y sin la confirmación del jugador** (su PIN de 4 dígitos en el celular del banquero). Un jugador con movimientos sin autorizar queda **BLOQUEADO**.
 - La interfaz está en **español de Colombia**, pensada para el celular y para usarla rápido en la mesa.
-- **Las llaves y los secretos van solo en los secretos de GitHub** (por ejemplo, el keystore de firma del APK). Nunca van en el código, el APK ni el repo.
+- **Las llaves y los secretos van solo en los secretos de GitHub** (por ejemplo, el keystore de firma del APK). Nunca van en el código, el APK ni el repo. El APK se compila y firma solo en la CI (`android.yml`, DT-011); este entorno no tiene el SDK de Android.
 - La fase 2 (blockchain) no se construye hasta que el dueño lo diga. En la fase 1 solo se calcula la huella SHA-256 de cada partida cerrada (formato v1 congelado, ver DT-006 en `docs/07`).
 
 ## Pregúntale al dueño antes de
@@ -36,7 +36,7 @@ Las preguntas de `docs/06` se hacen cuando el hito las necesita. Si no hay respu
 | Capa                 | Herramienta                                                                       |
 | -------------------- | --------------------------------------------------------------------------------- |
 | Lenguaje             | TypeScript 6 estricto (`tsconfig.base.json`)                                      |
-| Monorepo             | pnpm 10 workspaces, Node 22 (`.nvmrc`)                                            |
+| Monorepo             | pnpm 10 workspaces, Node 24 LTS (`.nvmrc`)                                        |
 | Pruebas              | Vitest 5 (proyectos por paquete), `@vitest/coverage-v8`, fast-check (propiedades) |
 | Calidad              | ESLint 10 (`strictTypeChecked`), Prettier 3                                       |
 | Hash                 | `@noble/hashes` (SHA-256, PBKDF2)                                                 |
@@ -51,7 +51,10 @@ Las preguntas de `docs/06` se hacen cuando el hito las necesita. Si no hay respu
 packages/core            Reglas puras: plata, liquidación, cuentas, reloj, ciegas, huella. Sin E/S.
 packages/application     Casos de uso, puertos (repositorios, reloj, ids, PIN) y adaptadores puros.
 packages/storage-sqlite  Repositorios SQLite, migraciones, triggers y respaldo.
-apps/app                 React + Capacitor: pantallas, alarmas y la cámara.
+apps/app                 React + Capacitor: pantallas, alarmas y la cámara. `src/screens/` son las pantallas,
+                         `src/ui.tsx` las piezas compartidas, `src/services.ts` arma las dependencias y
+                         `src/messages.ts` traduce los errores. `src/native/` es lo único que toca los plugins;
+                         `android/` es el proyecto nativo (se regenera con `cap sync`).
 docs/                    La especificación (01–07). Se mantiene al día con el código.
 ```
 
@@ -66,7 +69,8 @@ ESLint lo impone con `no-restricted-imports` (ver `eslint.config.js`).
 - **Errores (DT-004):** los errores del negocio se devuelven como `Result<T, DomainError | AppError>`, con un `code` estable. Los errores de programación (una invariante rota) se lanzan con `throw`.
 - Cada caso de uso corre en una transacción (`UnitOfWork.run`): valida antes de escribir y deja su rastro en `audit_log`. Un error del negocio igual confirma la transacción (por ejemplo, para guardar los intentos fallidos de PIN). Solo una excepción la deshace.
 - Los ids son UUIDv7 y las fechas, ISO UTC. El ranking agrupa por la fecha local de America/Bogota (DT-005).
-- El PIN nunca se guarda ni se audita en claro: se guarda como PBKDF2-SHA256 con sal.
+- El PIN nunca se guarda ni se audita en claro: se guarda como PBKDF2-SHA256 con sal. En la app se calcula con WebCrypto (`WebCryptoPinHasher`), que da el mismo resultado que el de `@noble/hashes`.
+- Las pantallas llaman a los casos de uso con `useDeps()` y muestran los errores con `messageFor`. En la web la base vive en memoria (sql.js); en el celular, en la base nativa `cuentas_poker`.
 - Las pruebas van junto al código (`*.test.ts`). Los ayudantes de prueba van en `src/testing/` y no cuentan para la cobertura.
 - **Cobertura mínima:** `core` 100 %; `application` y `storage-sqlite` 90 %.
 - **Niveles de prueba:**
@@ -78,10 +82,12 @@ ESLint lo impone con `no-restricted-imports` (ver `eslint.config.js`).
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm check          # format:check + lint + typecheck + pruebas con cobertura (lo mismo que corre la CI)
+pnpm check          # format:check + lint + typecheck + pruebas con cobertura + build (lo mismo que la CI)
 pnpm test           # solo las pruebas
-pnpm vitest run packages/core   # un paquete
+pnpm vitest run --project core  # un paquete (core, application, storage-sqlite, app)
 pnpm format         # aplica Prettier
+pnpm dev            # la app en el navegador (http://localhost:5173), con sql.js
+pnpm --filter @poker/app exec cap sync android  # copia la web y los plugins al proyecto Android
 ```
 
 ## Flujo de trabajo
