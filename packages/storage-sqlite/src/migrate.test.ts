@@ -55,6 +55,13 @@ describe('migraciones', () => {
       'INSERT INTO players (id, name, active, created_at, failed_attempts) VALUES (?, ?, 1, ?, 0)',
       ['p1', 'Ana', NOW],
     );
+    await driver.execute(`
+      INSERT INTO sessions (id, type, status, house_fee, buy_in_amount, buy_in_chips, payout_bps, created_at)
+        VALUES ('s1', 'cash_game', 'open', 100000, 100000, 10000, '[]', ${String(NOW)});
+      INSERT INTO transactions (id, session_id, player_id, kind, amount, chips, method, photo_sha256,
+          created_at, confirmed_at, authorized_at)
+        VALUES ('t1', 's1', 'p1', 'buy_in', 100000, 10000, 'cash', '${'a'.repeat(64)}', 1, 2, 3);
+    `);
     const next = [
       ...MIGRATIONS,
       { version: NEXT, name: 'prueba', sql: 'CREATE TABLE extra (x INTEGER);' },
@@ -64,6 +71,11 @@ describe('migraciones', () => {
     expect(await driver.query('SELECT name, session_id FROM players')).toEqual([
       { name: 'Ana', session_id: null },
     ]);
+    // La tabla de movimientos se reconstruye sin perder nada; la mesa vieja no es sencilla.
+    expect(
+      await driver.query('SELECT id, amount, confirmed_at, authorized_at FROM transactions'),
+    ).toEqual([{ id: 't1', amount: 100000, confirmed_at: 2, authorized_at: 3 }]);
+    expect(await driver.query('SELECT simple FROM sessions')).toEqual([{ simple: 0 }]);
     expect(
       await driver.query('SELECT version, applied_at FROM schema_migrations ORDER BY version'),
     ).toEqual(

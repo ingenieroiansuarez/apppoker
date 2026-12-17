@@ -138,6 +138,9 @@ Mientras un jugador tenga un movimiento **Pendiente** o **ListaParaAutorizar**, 
 En una **mesa sencilla** (`sessions.simple = 1`) el movimiento pasa de **Pendiente** a **Autorizada** en
 el mismo registro, sin foto ni PIN, y se audita igual (`transaction.create` y `transaction.authorize`).
 Sus jugadores son números que viven solo esa noche (`players.session_id` apunta a la mesa).
+En SQLite la regla "sin foto y sin confirmación no se autoriza" deja de ser un `CHECK` (que no puede
+mirar `sessions`) y pasa a los triggers `transactions_proof_insert` y `transactions_proof_update`
+(migración 002), que la exigen siempre que la mesa no sea sencilla.
 
 ## Flujo del cierre
 
