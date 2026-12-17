@@ -11,6 +11,7 @@ import {
   positivePesos,
   requiredText,
   type AppResult,
+  type Tx,
 } from './support';
 
 export function getSettings(deps: Dependencies): Promise<Settings> {
@@ -87,12 +88,15 @@ export function setBankerPin(
   });
 }
 
+/** Verifica el PIN del banquero dentro de una transacción; el intento fallido cuenta para el bloqueo. */
+export async function checkBankerPin(tx: Tx, pin: string): Promise<AppResult<void>> {
+  const settings = await tx.repos.settings.get();
+  const check = await checkPin(settings.banker, pin, tx.deps.pins, tx.now);
+  await tx.repos.settings.save({ ...settings, banker: check.lock });
+  return check.result;
+}
+
 /** Abre la app con el PIN del banquero. */
 export function unlockApp(deps: Dependencies, pin: string): Promise<AppResult<void>> {
-  return inTransaction(deps, async (tx) => {
-    const settings = await tx.repos.settings.get();
-    const check = await checkPin(settings.banker, pin, deps.pins, tx.now);
-    await tx.repos.settings.save({ ...settings, banker: check.lock });
-    return check.result;
-  });
+  return inTransaction(deps, (tx) => checkBankerPin(tx, pin));
 }

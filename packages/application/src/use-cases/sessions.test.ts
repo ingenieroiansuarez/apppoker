@@ -11,7 +11,7 @@ import {
 } from '../testing';
 import { confirmSettlement } from './closing';
 import { setPlayerActive } from './players';
-import { addPlayerToSession, createCashGame, recordPlayerLeft } from './sessions';
+import { addPlayerToSession, createCashGame, recordPlayerLeft, undoPlayerLeft } from './sessions';
 
 const config = {
   houseFee: 100_000,
@@ -138,6 +138,7 @@ describe('un jugador se va antes', () => {
     const [ana, beto] = await seedPlayers(deps, ['Ana', 'Beto']);
     const session = await openCashGame(deps, [ana!, beto!]);
     await buyAuthorized(deps, session, ana!, pinFor(0));
+    await buyAuthorized(deps, session, beto!, pinFor(1));
     const left = unwrap(
       await recordPlayerLeft(deps, {
         sessionId: session.id,
@@ -187,6 +188,86 @@ describe('un jugador se va antes', () => {
     );
     expectErr(
       await recordPlayerLeft(deps, { sessionId: session.id, playerId: ana!.id, finalChips: 0 }),
+      'SESSION_NOT_OPEN',
+    );
+  });
+});
+
+describe('control de la salida (docs/03, "Control en la mesa")', () => {
+  it('nadie se va con más fichas de las que hay en juego', async () => {
+    const deps = createTestDependencies();
+    const [ana, beto, caro] = await seedPlayers(deps, ['Ana', 'Beto', 'Caro']);
+    const session = await openCashGame(deps, [ana!, beto!, caro!]);
+    await buyAuthorized(deps, session, ana!, pinFor(0));
+    await buyAuthorized(deps, session, beto!, pinFor(1));
+    const leave = (playerId: string, finalChips: number) =>
+      recordPlayerLeft(deps, { sessionId: session.id, playerId, finalChips });
+    expect(expectErr(await leave(ana!.id, 20_001), 'CHIPS_EXCEED_IN_PLAY').details).toEqual({
+      max: 20_000,
+    });
+    unwrap(await leave(ana!.id, 15_000));
+    // Ya salieron 15.000: a Beto le quedan a lo sumo 5.000.
+    expect(expectErr(await leave(beto!.id, 5_001), 'CHIPS_EXCEED_IN_PLAY').details).toEqual({
+      max: 5_000,
+    });
+    unwrap(await leave(beto!.id, 5_000));
+    unwrap(await leave(caro!.id, 0));
+  });
+
+  it('la salida se corrige con motivo y el jugador vuelve a la mesa', async () => {
+    const deps = createTestDependencies();
+    const [ana, beto] = await seedPlayers(deps, ['Ana', 'Beto']);
+    const session = await openCashGame(deps, [ana!, beto!]);
+    await buyAuthorized(deps, session, ana!, pinFor(0));
+    await buyAuthorized(deps, session, beto!, pinFor(1));
+    unwrap(
+      await recordPlayerLeft(deps, {
+        sessionId: session.id,
+        playerId: ana!.id,
+        finalChips: 20_000,
+      }),
+    );
+    const undo = (reason: string, playerId = ana!.id, sessionId = session.id) =>
+      undoPlayerLeft(deps, { sessionId, playerId, reason });
+    expectErr(await undo('  '), 'REASON_REQUIRED');
+    const back = unwrap(await undo('Eran 12.000, no 20.000'));
+    expect(back).toMatchObject({ leftAt: null, finalChips: null });
+    const audit = await deps.uow.run((repos) => repos.audit.list());
+    expect(audit.at(-1)).toMatchObject({
+      action: 'session.player_left_undo',
+      after: { ...back, reason: 'Eran 12.000, no 20.000' },
+    });
+    expectErr(await undo('Otra vez'), 'PLAYER_NOT_LEFT');
+    expectErr(await undo('x', beto!.id, 'nada'), 'NOT_FOUND');
+    unwrap(
+      await recordPlayerLeft(deps, {
+        sessionId: session.id,
+        playerId: ana!.id,
+        finalChips: 12_000,
+      }),
+    );
+  });
+
+  it('la salida solo se corrige con la partida abierta', async () => {
+    const deps = createTestDependencies();
+    const [ana] = await seedPlayers(deps, ['Ana']);
+    const session = await openCashGame(deps, [ana!]);
+    await buyAuthorized(deps, session, ana!, pinFor(0));
+    unwrap(
+      await recordPlayerLeft(deps, {
+        sessionId: session.id,
+        playerId: ana!.id,
+        finalChips: 10_000,
+      }),
+    );
+    unwrap(
+      await confirmSettlement(deps, {
+        sessionId: session.id,
+        outcome: { finalChips: { [ana!.id]: 10_000 }, places: {} },
+      }),
+    );
+    expectErr(
+      await undoPlayerLeft(deps, { sessionId: session.id, playerId: ana!.id, reason: 'Tarde' }),
       'SESSION_NOT_OPEN',
     );
   });

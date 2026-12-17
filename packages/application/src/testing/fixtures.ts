@@ -10,7 +10,10 @@ import {
   confirmTransactionWithPin,
   registerTransaction,
 } from '../use-cases/transactions';
-import { PHOTO, unwrap } from './scenario';
+import { photoNumber, unwrap } from './scenario';
+
+/** Cada `register` de prueba lleva una foto distinta (una foto es de un solo movimiento). */
+let testPhotos = 1000;
 
 /** Comprueba que el resultado es un error con ese código y lo devuelve. */
 export function expectErr<T>(result: Result<T, AppError>, code: AppError['code']): AppError {
@@ -51,7 +54,7 @@ export async function register(
   session: Session,
   player: Player,
   kind: TransactionKind = 'buy_in',
-  photoSha256: string | null = PHOTO,
+  photoSha256: string | null = photoNumber((testPhotos += 1)),
 ): Promise<SessionTransaction> {
   return unwrap(
     await registerTransaction(deps, {
