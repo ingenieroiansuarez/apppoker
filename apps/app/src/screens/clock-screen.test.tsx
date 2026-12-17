@@ -36,9 +36,11 @@ describe('cuentas del reloj', () => {
 function fakeAlarms(exact = true): BlindAlarms & {
   readonly calls: AlarmNotice[][];
   readonly asked: () => number;
+  readonly tested: () => number;
 } {
   const calls: AlarmNotice[][] = [];
   let asked = 0;
+  let tested = 0;
   return {
     calls,
     asked: () => asked,
@@ -50,6 +52,11 @@ function fakeAlarms(exact = true): BlindAlarms & {
       asked += 1;
       return Promise.resolve(true);
     },
+    test: () => {
+      tested += 1;
+      return Promise.resolve();
+    },
+    tested: () => tested,
   };
 }
 
@@ -105,6 +112,25 @@ describe('el reloj de ciegas en la mesa sencilla', () => {
     expect(
       await screen.findByRole('button', { name: /^Reloj de ciegas: Nivel 2, 100 \/ 200/ }),
     ).toBeDefined();
+
+    // Desde la mesa se sigue y se pausa sin entrar al reloj, y las alarmas lo siguen.
+    await click('Seguir con el reloj');
+    expect(await screen.findByRole('button', { name: 'Pausar el reloj' })).toBeDefined();
+    expect(alarms.calls.at(-1)?.length).toBeGreaterThan(0);
+    await click('Pausar el reloj');
+    expect(await screen.findByRole('button', { name: 'Seguir con el reloj' })).toBeDefined();
+    expect(alarms.calls.at(-1)).toEqual([]);
+  });
+
+  it('la alarma se puede probar antes de la noche', async () => {
+    const alarms = fakeAlarms();
+    await openSimpleTable(alarms);
+    await click('Poner el reloj de ciegas');
+    await click('Guardar el reloj');
+    expect(await screen.findByText(/Suena 1 min antes de cada cambio/)).toBeDefined();
+    await click('Probar la alarma');
+    expect(await screen.findByText(/Suena en 5 segundos/)).toBeDefined();
+    expect(alarms.tested()).toBe(1);
   });
 
   it('se editan los niveles y se avisa si uno no cuadra', async () => {

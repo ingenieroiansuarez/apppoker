@@ -26,25 +26,51 @@ Las referencias y las direcciones descartadas están en `.design/`.
 
 ## Piezas (`src/ui.tsx`)
 
-| Pieza             | Para qué                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------- |
-| `Button`          | `primary` (verde), `brand` (rojo), `secondary`, `danger` (borde rojo), `ghost` (volver). Admite `icon`. |
-| `Section`         | Tarjeta `.surface` con título; `aside` para un conteo o una etiqueta.                                   |
-| `ChipAvatar`      | Cada jugador es una ficha con sus iniciales; `blocked` late en rojo, `faded` para el que se fue.        |
-| `Money`           | Monto que cuenta hacia arriba al cambiar.                                                               |
-| `Badge`, `Notice` | Etiquetas (BLOQUEADO) y avisos de lo que acaba de pasar.                                                |
-| `StepChips`       | Pasos de un movimiento: Método → Foto → PIN → Autorizar.                                                |
-| `PinPad`          | Teclas redondas; los puntos son fichas rojas; tiembla si el PIN está malo.                              |
+| Pieza             | Para qué                                                                                                                                                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`          | Ficha en relieve: `primary` (verde), `brand` (rojo), `secondary`, `danger` (borde rojo), `ghost`. Admite `icon`, `size="lg"` (la acción principal de la pantalla, con la incrustación punteada) y `busy` (gira una ficha sin cambiar el ancho). |
+| `BackButton`      | Volver: círculo con la flecha y a dónde se vuelve. Siempre arriba a la izquierda.                                                                                                                                                               |
+| `Section`         | Tarjeta `.surface` con título; `aside` para un conteo o una etiqueta.                                                                                                                                                                           |
+| `ChipAvatar`      | Cada jugador es una ficha con sus iniciales; `blocked` late en rojo, `faded` para el que se fue.                                                                                                                                                |
+| `Money`           | Monto que cuenta al cambiar, da un golpecito y se tiñe: verde si sube, rojo si baja.                                                                                                                                                            |
+| `Badge`, `Notice` | Etiquetas (BLOQUEADO) y avisos de lo que acaba de pasar. `Toast` flota opaco y se descarta deslizando.                                                                                                                                          |
+| `StepChips`       | Pasos de un movimiento: Método → Foto → PIN → Autorizar.                                                                                                                                                                                        |
+| `PinPad`          | Teclas redondas; los puntos son fichas rojas; tiembla si el PIN está malo.                                                                                                                                                                      |
 
 Íconos: `Icon` en `src/brand.tsx`, de trazo, hechos a mano (sin librería).
 
+## Botones ficha
+
+Cada botón es una ficha vista de canto (técnica del "botón 3D" de Josh W. Comeau): un **canto**
+oscuro abajo (`.btn-edge`) y la **cara** encima (`.btn-front`), levantada 4 px. Al tocarlo la cara
+baja en 40 ms y sube en 420 ms con un rebote corto. Solo se mueve con `transform`. Los verdes y
+rojos llevan un brillo que cruza la cara una vez al aparecer. Deshabilitado es plano y gris, para
+que no se confunda con "cargando". El foco es un contorno marfil. Las clases viven en `index.css`
+(`.btn-chip`, `.btn-primary`, `.btn-brand`, `.btn-secondary`, `.btn-danger`, `.btn-lg`).
+
 ## Movimiento
 
+Cada animación revela (de dónde viene algo), conecta (causa y efecto) o explica (un cambio de
+estado). Los tokens están en `src/motion-tokens.ts`: tres springs (`snappy` para pestañas y
+botones, `panel` para pantallas, `bouncy` para fichas que caen, `soft` para avisos) y las curvas
+`ease.out` (entra), `ease.in` (sale, más rápido) y `ease.inout`.
+
 - Entrada (`Splash`): la ficha cae girando sobre el paño, rebota y aparece el nombre. 1,9 s, se salta con un toque.
-- Pestañas: el indicador rojo se desliza entre pestañas (`motion`, `layoutId`).
-- Tarjetas: suben al aparecer (`animate-rise`, 420 ms, `ease-out-quint`).
-- Todo respeta `prefers-reduced-motion`: el splash es un fundido de 0,5 s y no hay giros ni conteos.
-- Solo se animan `transform` y `opacity`.
+- Paneles de la mesa: el nuevo entra 48 px desde el lado al que se va (más adentro desde la derecha, volver desde la izquierda).
+- Al sentarse un jugador, su ficha cae girando en el puesto. Al anotar una compra, cuatro fichas vuelan del puesto al pozo y el pozo late.
+- Reloj: la mecha del nivel se consume bajo el tiempo; el último minuto late cada segundo y los últimos 10 s brillan; al subir las ciegas la tarjeta destella (verde si es descanso) y las ciegas nuevas entran desde abajo. En pausa, los números respiran.
+- PIN: cada dígito cae como una ficha en su hueco; el error tiembla.
+- Pestañas: una pastilla roja suave se desliza detrás del ícono, que da un saltito.
+- Tarjetas y listas: suben al aparecer (`animate-rise`), las filas en cascada de 35 ms (máximo 8).
+- Todo respeta `prefers-reduced-motion`: sin giros, conteos, vuelos ni latidos.
+- Solo se animan `transform` y `opacity` (salvo el splash, una sola vez).
+
+## Vibración
+
+`src/haptics.ts` (`@capacitor/haptics`, solo en el celular; nunca más de una cada 50 ms):
+toque suave en botones y teclas del PIN, selección al cambiar de pestaña, golpe medio cuando las
+fichas caen en el pozo, éxito o aviso con los avisos, error con el PIN malo, golpe fuerte en lo
+destructivo y aviso cuando suben las ciegas (3, 2, 1 antes, con la app abierta).
 
 ## La mesa
 

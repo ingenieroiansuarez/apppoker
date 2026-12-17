@@ -17,6 +17,8 @@ import { BlindAlarmsProvider, type BlindAlarms } from './blind-alarms';
 import { ScreenAwakeProvider, type ScreenAwake } from './keep-awake';
 import { BACK_LEVEL, useBackHandler } from './back-button';
 import { useScreenChange } from './screen-change';
+import { haptic } from './haptics';
+import { ease, spring } from './motion-tokens';
 import type { DeviceServices } from './device';
 import type { Photos } from './photos';
 import { DiagnosticsScreen } from './screens/diagnostics-screen';
@@ -196,7 +198,7 @@ export function App({
                           aria-label="Secciones"
                           className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
                         >
-                          <ul className="mx-auto flex max-w-md rounded-3xl border border-white/[0.07] bg-ink-900/90 p-1.5 shadow-[0_-10px_40px_-10px_rgb(0_0_0/0.9)] backdrop-blur-md">
+                          <ul className="mx-auto flex max-w-md rounded-3xl border border-white/[0.07] bg-ink-950/95 p-1.5 shadow-[0_-10px_40px_-10px_rgb(0_0_0/0.9)]">
                             {TABS.map((item) => {
                               // "Revisar el celular" vive dentro de Ajustes (revisión de QA, punto 27).
                               const current =
@@ -208,6 +210,7 @@ export function App({
                                     type="button"
                                     aria-current={current ? 'page' : undefined}
                                     onClick={() => {
+                                      if (!current) haptic('select');
                                       setTab(item.id);
                                     }}
                                     className={`relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 text-[0.6875rem] font-bold transition-colors ${current ? 'text-ivory-50' : 'text-ink-400'}`}
@@ -215,13 +218,17 @@ export function App({
                                     {current ? (
                                       <motion.span
                                         layoutId="tab-indicator"
-                                        className="absolute inset-0 rounded-2xl bg-gradient-to-b from-chip-600 to-chip-700 shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]"
-                                        transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                                        className="absolute top-1.5 left-1/2 h-8 w-14 -translate-x-1/2 rounded-full bg-chip-500/20 ring-1 ring-chip-400/45"
+                                        transition={spring.snappy}
                                       />
                                     ) : null}
-                                    <span className="relative">
+                                    <motion.span
+                                      className={`relative flex h-8 items-center ${current ? 'text-chip-300' : ''}`}
+                                      animate={current ? { y: [0, -3, 0] } : { y: 0 }}
+                                      transition={{ duration: 0.26, ease: ease.out }}
+                                    >
                                       <Icon name={item.icon} size={22} />
-                                    </span>
+                                    </motion.span>
                                     <span className="relative">{item.label}</span>
                                   </button>
                                 </li>

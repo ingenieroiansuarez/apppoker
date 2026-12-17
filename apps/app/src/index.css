@@ -80,6 +80,16 @@
       box-shadow: 0 0 0 6px rgb(224 30 47 / 0);
     }
   }
+  /* Los números del reloj en pausa respiran: se nota de lejos que está quieto. */
+  @keyframes paused {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.4;
+    }
+  }
   @keyframes rise {
     from {
       opacity: 0;
@@ -136,6 +146,170 @@
     background:
       radial-gradient(ellipse at 50% 40%, rgb(255 255 255 / 0.08), transparent 60%),
       radial-gradient(ellipse at center, var(--color-felt-700), var(--color-felt-900) 75%);
+  }
+}
+
+/*
+ * Botones ficha (pulido 17-dic-2026). Tres capas: la sombra (en el canto), el canto oscuro y la cara.
+ * Técnica del "botón 3D" de Josh W. Comeau: bajar rápido, subir lento con rebote, solo `transform`.
+ */
+@layer components {
+  .btn-chip {
+    --edge: var(--color-ink-950);
+    --lift: 4px;
+    position: relative;
+    isolation: isolate;
+    display: block;
+    border-radius: 1rem;
+    padding: 0;
+    margin-top: var(--lift);
+    background: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  .btn-edge {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--edge);
+    box-shadow: 0 10px 22px -12px var(--glow, rgb(0 0 0 / 0.9));
+  }
+  .btn-front {
+    position: relative;
+    display: flex;
+    min-height: 3.25rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    overflow: hidden;
+    border-radius: inherit;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    transform: translateY(calc(var(--lift) * -1));
+    transition: transform 420ms cubic-bezier(0.3, 0.7, 0.4, 1.5);
+  }
+  .btn-chip:active:not(:disabled) .btn-front {
+    transform: translateY(-1px);
+    transition-duration: 40ms;
+  }
+  .btn-chip:focus-visible {
+    outline: 2px solid var(--color-ivory-50);
+    outline-offset: 3px;
+  }
+  /* Deshabilitado: plano y gris, para que no se confunda con "cargando". */
+  .btn-chip:disabled:not([aria-busy='true']) .btn-edge {
+    background: transparent;
+    box-shadow: none;
+  }
+  .btn-chip:disabled:not([aria-busy='true']) .btn-front {
+    transform: translateY(calc(var(--lift) * -1));
+    color: var(--color-ink-400);
+    text-shadow: none;
+    background: var(--color-ink-800);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+  }
+  .btn-chip:disabled .btn-front::after {
+    display: none;
+  }
+  /* Ocupado: el texto se oculta sin cambiar el ancho y gira una ficha. */
+  .btn-chip[aria-busy='true'] .btn-label {
+    opacity: 0;
+  }
+  .btn-lg .btn-front {
+    min-height: 3.75rem;
+    font-size: 1.0625rem;
+  }
+  /* La incrustación punteada de la ficha, solo en el botón grande de cada pantalla. */
+  .btn-lg.btn-primary .btn-front::before,
+  .btn-lg.btn-brand .btn-front::before {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border-radius: 0.8rem;
+    border: 1px dashed rgb(251 248 242 / 0.2);
+    pointer-events: none;
+  }
+  /* El brillo que cruza la cara una vez, como la luz sobre una ficha nueva. */
+  .btn-primary .btn-front::after,
+  .btn-brand .btn-front::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 35%,
+      rgb(255 255 255 / 0.28) 50%,
+      transparent 65%
+    );
+    transform: translateX(-120%);
+    animation: sheen 1100ms var(--ease-out-quint) 350ms both;
+    pointer-events: none;
+  }
+  .btn-primary {
+    --edge: var(--color-felt-950);
+    --glow: rgb(23 168 92 / 0.75);
+  }
+  .btn-primary .btn-front {
+    color: var(--color-ivory-50);
+    background: linear-gradient(
+      to bottom,
+      var(--color-felt-600),
+      var(--color-felt-700) 55%,
+      var(--color-felt-800)
+    );
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.4);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      inset 0 -2px 0 rgb(0 0 0 / 0.25);
+  }
+  .btn-brand {
+    --edge: var(--color-chip-900);
+    --glow: rgb(224 30 47 / 0.75);
+  }
+  .btn-brand .btn-front {
+    color: var(--color-ivory-50);
+    background: linear-gradient(
+      to bottom,
+      var(--color-chip-500),
+      var(--color-chip-600) 55%,
+      var(--color-chip-700)
+    );
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.4);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      inset 0 -2px 0 rgb(0 0 0 / 0.25);
+  }
+  .btn-secondary {
+    --edge: #050506;
+    --lift: 3px;
+  }
+  .btn-secondary .btn-front {
+    color: var(--color-ivory-100);
+    background: linear-gradient(to bottom, var(--color-ink-800), var(--color-ink-850));
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.08),
+      inset 0 1px 0 rgb(255 255 255 / 0.07);
+  }
+  .btn-danger {
+    --edge: rgb(61 6 12 / 0.9);
+    --lift: 3px;
+  }
+  .btn-danger .btn-front {
+    color: var(--color-chip-300);
+    background: linear-gradient(to bottom, rgb(61 6 12 / 0.75), rgb(40 4 8 / 0.9));
+    box-shadow: inset 0 0 0 1px rgb(224 30 47 / 0.65);
+  }
+  @keyframes sheen {
+    from {
+      transform: translateX(-120%);
+    }
+    to {
+      transform: translateX(120%);
+    }
   }
 }
 

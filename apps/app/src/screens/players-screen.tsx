@@ -14,7 +14,17 @@ import { useScreenChange } from '../screen-change';
 import { messageFor } from '../messages';
 import { NewPinFlow } from '../new-pin-flow';
 import { useContacts } from '../contacts';
-import { Button, ChipAvatar, ErrorText, Notice, PinPad, runBusy, Section, TextField } from '../ui';
+import {
+  BackButton,
+  Button,
+  ChipAvatar,
+  ErrorText,
+  Notice,
+  PinPad,
+  runBusy,
+  Section,
+  TextField,
+} from '../ui';
 import { Icon } from '../brand';
 import { HandOver } from './hand-over';
 
@@ -439,9 +449,7 @@ function PlayerDetail({
 
   return (
     <div className="flex flex-col gap-4">
-      <Button variant="ghost" onClick={onBack}>
-        ← Jugadores
-      </Button>
+      <BackButton label="Jugadores" onBack={onBack} />
       <Notice text={notice} />
       <PlayerForm
         key={`${player.name}|${player.phone ?? ''}`}

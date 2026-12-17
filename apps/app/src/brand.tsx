@@ -152,7 +152,12 @@ export type IconName =
   | 'exit'
   | 'cash'
   | 'phone'
-  | 'bank';
+  | 'bank'
+  | 'play'
+  | 'pause'
+  | 'next'
+  | 'prev'
+  | 'bell';
 
 const ICONS: Record<IconName, React.JSX.Element> = {
   table: (
@@ -219,6 +224,11 @@ const ICONS: Record<IconName, React.JSX.Element> = {
     </>
   ),
   bank: <path d="M3 9.5L12 4l9 5.5M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 20h18" />,
+  play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />,
+  pause: <path d="M8 5v14M16 5v14" strokeWidth="3.2" />,
+  next: <path d="M6 6l7 6-7 6M17 6v12" />,
+  prev: <path d="M18 6l-7 6 7 6M7 6v12" />,
+  bell: <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />,
 };
 
 /** Íconos de trazo, hechos a mano para la app (sin librería). */

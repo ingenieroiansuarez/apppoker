@@ -1,8 +1,10 @@
 import { formatPesos } from '@poker/core';
-import { animate, useReducedMotion } from 'motion/react';
+import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { tapsHeld } from './screen-change';
 import { Icon, type IconName } from './brand';
+import { haptic } from './haptics';
+import { ease, spring } from './motion-tokens';
 
 /**
  * Piezas de interfaz compartidas, dirección "Paño y ficha" (ver DESIGN.md). Botones y campos
@@ -11,17 +13,19 @@ import { Icon, type IconName } from './brand';
 
 type ButtonVariant = 'primary' | 'brand' | 'secondary' | 'danger' | 'ghost';
 
-const VARIANTS: Record<ButtonVariant, string> = {
+/**
+ * Cada botón es una ficha en relieve (pulido 17-dic-2026): un canto oscuro abajo y la cara encima. Al
+ * tocarlo la cara se hunde en 40 ms y sube con un rebote corto; solo se mueve con `transform`, que el
+ * WebView del celular pinta sin trabarse. Los de color llevan un brillo que cruza una vez al aparecer.
+ */
+const VARIANTS: Record<Exclude<ButtonVariant, 'ghost'>, string> = {
   // Verde paño: lo que suma (abrir la mesa, autorizar, guardar).
-  primary:
-    'bg-gradient-to-b from-felt-500 to-felt-700 text-ivory-50 shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_10px_24px_-12px_rgb(23_168_92/0.8)]',
+  primary: 'btn-chip btn-primary',
   // Rojo ficha: la acción principal de la marca (empezar algo nuevo).
-  brand:
-    'bg-gradient-to-b from-chip-500 to-chip-700 text-ivory-50 shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_10px_24px_-12px_rgb(224_30_47/0.8)]',
-  secondary: 'border border-white/10 bg-ink-800/80 text-ivory-100',
+  brand: 'btn-chip btn-brand',
+  secondary: 'btn-chip btn-secondary',
   // Destructivo: borde rojo, nunca relleno, para no confundirse con la marca.
-  danger: 'border border-chip-500/70 bg-chip-900/40 text-chip-300',
-  ghost: 'text-ivory-300',
+  danger: 'btn-chip btn-danger',
 };
 
 export function Button({
@@ -31,6 +35,8 @@ export function Button({
   disabled = false,
   type = 'button',
   icon,
+  size = 'md',
+  busy = false,
 }: {
   readonly children: ReactNode;
   readonly onClick?: () => void;
@@ -38,7 +44,17 @@ export function Button({
   readonly disabled?: boolean;
   readonly type?: 'button' | 'submit';
   readonly icon?: IconName;
+  /** `lg` para la acción principal de la pantalla. */
+  readonly size?: 'md' | 'lg';
+  /** Mientras corre la acción: gira una ficha en lugar del texto, sin cambiar el ancho. */
+  readonly busy?: boolean;
 }): React.JSX.Element {
+  const content = (
+    <>
+      {icon === undefined ? null : <Icon name={icon} size={size === 'lg' ? 22 : 20} />}
+      {children}
+    </>
+  );
   return (
     <button
       type={type}
@@ -48,14 +64,66 @@ export function Button({
           event.preventDefault();
           return;
         }
+        haptic(variant === 'danger' ? 'heavy' : 'tap');
         onClick?.();
       }}
-      disabled={disabled}
-      className={`flex items-center gap-2 rounded-2xl text-base font-bold tracking-tight transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-45 disabled:active:scale-100 ${variant === 'ghost' ? 'min-h-11 self-start px-1' : 'min-h-13 w-full justify-center px-4 py-3'} ${VARIANTS[variant]}`}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      className={
+        variant === 'ghost'
+          ? 'flex min-h-11 items-center gap-2 self-start rounded-xl px-1 text-base font-bold tracking-tight text-ivory-300 transition-[color,transform] duration-150 ease-out active:scale-[0.96] active:text-ivory-50 disabled:opacity-45'
+          : `w-full ${VARIANTS[variant]} ${size === 'lg' ? 'btn-lg' : ''}`
+      }
     >
-      {icon === undefined ? null : <Icon name={icon} size={20} />}
-      {children}
+      {variant === 'ghost' ? (
+        content
+      ) : (
+        <>
+          <span aria-hidden="true" className="btn-edge" />
+          <span className="btn-front">
+            <span className="btn-label flex items-center gap-2">{content}</span>
+            {busy ? (
+              <span className="absolute inset-0 flex items-center justify-center">
+                <ChipSpinner />
+              </span>
+            ) : null}
+          </span>
+        </>
+      )}
     </button>
+  );
+}
+
+/** Una ficha punteada que gira: "estoy en eso". Con movimiento reducido se queda quieta. */
+export function ChipSpinner({ size = 22 }: { readonly size?: number }): React.JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className="animate-spin [animation-duration:900ms]"
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.25"
+        strokeWidth="3"
+      />
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeDasharray="5 4.4"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
@@ -83,6 +151,38 @@ export function Section({
   );
 }
 
+/**
+ * Volver: un círculo con la flecha y a dónde se vuelve. Siempre arriba a la izquierda, nunca al final
+ * de la pantalla, donde lo tapa la barra de abajo (pulido 17-dic-2026).
+ */
+export function BackButton({
+  label,
+  onBack,
+}: {
+  readonly label: string;
+  readonly onBack: () => void;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      aria-label={`← ${label}`}
+      onClick={(event) => {
+        if (tapsHeld()) {
+          event.preventDefault();
+          return;
+        }
+        onBack();
+      }}
+      className="group -ml-1 flex min-h-11 items-center gap-2 self-start pr-3 text-sm font-bold text-ivory-100"
+    >
+      <span className="grid size-9 place-items-center rounded-full bg-ink-800 ring-1 ring-white/10 transition-transform duration-150 ease-out group-active:scale-90">
+        <Icon name="back" size={18} />
+      </span>
+      {label}
+    </button>
+  );
+}
+
 /** Encabezado de pantalla con botón de volver. */
 export function ScreenHeader({
   title,
@@ -97,17 +197,10 @@ export function ScreenHeader({
 }): React.JSX.Element {
   return (
     <div className="flex flex-col gap-1">
-      {onBack === undefined ? null : (
-        <button
-          type="button"
-          onClick={onBack}
-          className="-ml-1 flex min-h-11 items-center gap-1 self-start pr-3 text-sm font-semibold text-ivory-300 active:text-ivory-50"
-        >
-          <Icon name="back" size={18} />
-          {backLabel ?? 'Volver'}
-        </button>
-      )}
-      <h2 className="font-display text-2xl font-extrabold tracking-tight text-ivory-50">{title}</h2>
+      {onBack === undefined ? null : <BackButton label={backLabel ?? 'Volver'} onBack={onBack} />}
+      <h2 className="font-display text-[1.75rem] leading-tight font-extrabold tracking-tight text-ivory-50">
+        {title}
+      </h2>
       {subtitle === undefined ? null : <p className="text-sm text-ink-300">{subtitle}</p>}
     </div>
   );
@@ -125,15 +218,26 @@ export function ErrorText({ message }: { readonly message: string | null }): Rea
 export function Notice({
   text,
   tone = 'ok',
+  solid = false,
 }: {
   readonly text: string | null;
   readonly tone?: 'ok' | 'warn';
+  /** Fondo opaco: el aviso flota sobre otras cosas y no se deben leer a través. */
+  readonly solid?: boolean;
 }): React.JSX.Element | null {
   if (text === null) return null;
+  const tones = {
+    ok: solid
+      ? 'border border-felt-500/50 bg-felt-900 text-felt-300'
+      : 'border border-felt-500/40 bg-felt-900/60 text-felt-300',
+    warn: solid
+      ? 'border border-chip-500/50 bg-[#2a050a] text-chip-300'
+      : 'border border-chip-500/40 bg-chip-900/50 text-chip-300',
+  };
   return (
     <p
       role="status"
-      className={`animate-rise flex items-start gap-2 rounded-2xl px-4 py-3 text-sm font-semibold ${tone === 'ok' ? 'border border-felt-500/40 bg-felt-900/60 text-felt-300' : 'border border-chip-500/40 bg-chip-900/50 text-chip-300'}`}
+      className={`flex items-start gap-2 rounded-2xl px-4 py-3 text-sm font-semibold ${solid ? '' : 'animate-rise'} ${tones[tone]}`}
     >
       <Icon name={tone === 'ok' ? 'check' : 'lock'} size={18} className="mt-px shrink-0" />
       <span>{text}</span>
@@ -153,24 +257,39 @@ export function Toast({
   readonly text: string | null;
   readonly tone?: 'ok' | 'warn';
   readonly onDone: () => void;
-}): React.JSX.Element | null {
+}): React.JSX.Element {
   useEffect(() => {
     if (text === null) return undefined;
+    haptic(tone === 'ok' ? 'success' : 'warning');
     const timer = window.setTimeout(onDone, TOAST_MS);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [text, onDone]);
-  if (text === null) return null;
+  }, [text, tone, onDone]);
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-28 z-30 mx-auto flex max-w-md justify-center px-4">
-      <button
-        type="button"
-        onClick={onDone}
-        className="pointer-events-auto w-full text-left shadow-[0_12px_30px_-10px_rgb(0_0_0/0.9)]"
-      >
-        <Notice text={text} tone={tone} />
-      </button>
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md justify-center px-4">
+      <AnimatePresence>
+        {text === null ? null : (
+          <motion.button
+            key={text}
+            type="button"
+            onClick={onDone}
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.6 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 40) onDone();
+            }}
+            initial={{ y: 24, opacity: 0, scale: 0.96 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 12, opacity: 0, transition: { duration: 0.16, ease: ease.in } }}
+            transition={spring.soft}
+            className="pointer-events-auto w-full rounded-2xl text-left shadow-[0_16px_40px_-12px_rgb(0_0_0/0.95)]"
+          >
+            <Notice text={text} tone={tone} solid />
+          </motion.button>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -266,7 +385,10 @@ export function ChipAvatar({
   );
 }
 
-/** Un monto que cuenta hacia arriba (o abajo) cuando cambia. */
+/**
+ * Un monto que cuenta hacia arriba (o abajo) cuando cambia. Mientras cuenta da un golpecito y se tiñe:
+ * verde si sube, rojo si baja (una anulación). Cuanto más grande el cambio, un poco más dura.
+ */
 export function Money({
   value,
   className = '',
@@ -279,6 +401,8 @@ export function Money({
 }): React.JSX.Element {
   const reduce = useReducedMotion() === true;
   const [shown, setShown] = useState(value);
+  const [trend, setTrend] = useState<'up' | 'down' | null>(null);
+  const [pulse, setPulse] = useState(0);
   const from = useRef(value);
   useEffect(() => {
     if (reduce || from.current === value) {
@@ -286,11 +410,18 @@ export function Money({
       setShown(value);
       return undefined;
     }
+    const delta = Math.abs(value - from.current);
+    const duration = Math.min(0.9, Math.max(0.4, 0.25 + Math.log10(delta) / 10));
+    setTrend(value > from.current ? 'up' : 'down');
+    setPulse((count) => count + 1);
     const controls = animate(from.current, value, {
-      duration: 0.7,
-      ease: [0.22, 1, 0.36, 1],
+      duration,
+      ease: ease.out,
       onUpdate: (latest) => {
         setShown(Math.round(latest));
+      },
+      onComplete: () => {
+        setTrend(null);
       },
     });
     from.current = value;
@@ -298,7 +429,18 @@ export function Money({
       controls.stop();
     };
   }, [value, reduce]);
-  return <Tag className={`tabular ${className}`}>{formatPesos(shown)}</Tag>;
+  const Moving = Tag === 'p' ? motion.p : motion.span;
+  return (
+    <Moving
+      key={pulse}
+      initial={{ scale: 1 }}
+      animate={{ scale: pulse === 0 ? 1 : [1, 1.06, 1] }}
+      transition={{ duration: 0.45, ease: ease.out }}
+      className={`tabular inline-block origin-center transition-colors duration-500 ${trend === 'up' ? 'text-felt-300!' : trend === 'down' ? 'text-chip-300!' : ''} ${Tag === 'p' ? 'block' : ''} ${className}`}
+    >
+      {formatPesos(shown)}
+    </Moving>
+  );
 }
 
 const INPUT =
@@ -510,11 +652,13 @@ export function PinPad({
     }
     const next = pin + key;
     if (next.length > PIN_LENGTH) return;
+    haptic('tap');
     setPin(next);
     setError(null);
     if (next.length === PIN_LENGTH) {
       setBusy(true);
       const fail = (message: string): void => {
+        haptic('error');
         setError(message);
         setShakes((count) => count + 1);
       };
@@ -545,18 +689,29 @@ export function PinPad({
         className={`flex gap-4 ${shakes > 0 ? 'animate-shake' : ''}`}
         role="img"
       >
-        {Array.from({ length: PIN_LENGTH }, (_, index) => (
-          <span
-            key={index}
-            className={`h-4 w-4 rounded-full border-2 transition-all duration-200 ease-out ${
-              index < pin.length
-                ? 'scale-110 border-chip-300 bg-chip-500 shadow-[0_0_12px_rgb(224_30_47/0.7)]'
-                : error === null
-                  ? 'border-ink-400'
-                  : 'border-chip-400'
-            }`}
-          />
-        ))}
+        {Array.from({ length: PIN_LENGTH }, (_, index) => {
+          const filled = index < pin.length;
+          return (
+            <span key={index} className="relative h-4 w-4">
+              <span
+                className={`absolute inset-0 rounded-full border-2 ${error === null ? 'border-ink-400' : 'border-chip-400'}`}
+              />
+              {/* Cada dígito cae como una ficha en su hueco. */}
+              <AnimatePresence>
+                {filled ? (
+                  <motion.span
+                    key="chip"
+                    initial={{ y: -14, scale: 0.4, opacity: 0 }}
+                    animate={{ y: 0, scale: 1.1, opacity: 1 }}
+                    exit={{ scale: 0.2, opacity: 0, transition: { duration: 0.12 } }}
+                    transition={spring.bouncy}
+                    className="absolute inset-0 rounded-full border-2 border-chip-300 bg-chip-500 shadow-[0_0_12px_rgb(224_30_47/0.7)]"
+                  />
+                ) : null}
+              </AnimatePresence>
+            </span>
+          );
+        })}
       </div>
       <ErrorText message={busy ? null : error} />
       <div className="grid w-full max-w-[19rem] grid-cols-3 gap-3">

@@ -19,7 +19,12 @@ export interface BlindAlarms {
   replace(notices: readonly AlarmNotice[]): Promise<{ readonly exact: boolean }>;
   /** Abre la pantalla de Android para permitir alarmas exactas; dice cómo quedó. */
   allowExact(): Promise<boolean>;
+  /** Una alarma de prueba en unos segundos, para oírla antes de arrancar (no toca las del reloj). */
+  test(): Promise<void>;
 }
+
+/** Cuántos segundos espera la alarma de prueba: lo justo para apagar la pantalla y oírla. */
+export const TEST_ALARM_SECONDS = 5;
 
 const BlindAlarmsContext = createContext<BlindAlarms | null>(null);
 
