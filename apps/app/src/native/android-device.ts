@@ -9,7 +9,7 @@ import { base64ToBytes, bytesToBase64 } from '../photos';
  * Canal de las alarmas: lo crea MainActivity.java con el volumen de ALARMA y un sonido propio.
  * No se crea desde aquí porque el plugin solo sabe usar el volumen de notificaciones.
  */
-const ALARM_CHANNEL = 'alarmas_torneo_v1';
+export const ALARM_CHANNEL = 'alarmas_torneo_v1';
 /** Segundos hasta la primera notificación de prueba: tiempo para apagar la pantalla. */
 const FIRST_ALARM_AFTER_SECONDS = 30;
 const SECONDS_BETWEEN_ALARMS = 10;

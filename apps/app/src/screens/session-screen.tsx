@@ -58,6 +58,7 @@ import {
   TextField,
 } from '../ui';
 import { sortPlayers } from './players-screen';
+import { ClockScreen, ClockSummary } from './clock-screen';
 import { ReasonForm } from './reason-form';
 import { describeTransaction, TransactionFlow } from './transaction-flow';
 
@@ -83,7 +84,8 @@ type Panel =
   | { readonly kind: 'leave'; readonly playerId: string }
   | { readonly kind: 'undo-leave'; readonly playerId: string }
   | { readonly kind: 'void'; readonly transactionId: string }
-  | { readonly kind: 'add-player' };
+  | { readonly kind: 'add-player' }
+  | { readonly kind: 'clock' };
 
 export function SessionScreen({
   sessionId,
@@ -324,6 +326,16 @@ export function SessionScreen({
           }}
         />
       );
+    case 'clock':
+      return (
+        <ClockScreen
+          sessionId={sessionId}
+          buyInChips={view.session.buyIn.chips}
+          onBack={() => {
+            backToTable(null);
+          }}
+        />
+      );
     case 'table':
       break;
   }
@@ -346,6 +358,14 @@ export function SessionScreen({
               }
             : undefined
         }
+      />
+      <ClockSummary
+        sessionId={sessionId}
+        open={open}
+        onOpen={() => {
+          setNotice(null);
+          setPanel({ kind: 'clock' });
+        }}
       />
       <Toast
         text={notice}
