@@ -10,6 +10,7 @@ import type { ContactPicker } from './contacts';
 import type { DeviceServices } from './device';
 import type { BlindAlarms } from './blind-alarms';
 import type { ScreenAwake } from './keep-awake';
+import { setHaptics } from './haptics';
 import { runSelfTest } from './self-test';
 import { createDependencies } from './services';
 import { createWebPhotos, type Photos } from './photos';
@@ -38,6 +39,7 @@ async function start(): Promise<{
       { listenToBackButton },
       { androidScreenAwake },
       { androidBlindAlarms },
+      { androidHaptics },
     ] = await Promise.all([
       import('./native/native-databases'),
       import('./native/android-device'),
@@ -47,7 +49,9 @@ async function start(): Promise<{
       import('./native/android-back-button'),
       import('./native/android-keep-awake'),
       import('./native/android-blind-alarms'),
+      import('./native/android-haptics'),
     ]);
+    setHaptics(androidHaptics);
     await listenToBackButton();
     const deps = await createDependencies(await openMainDatabase());
     const selfTest = async () => {

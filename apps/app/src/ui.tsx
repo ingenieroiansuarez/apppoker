@@ -3,6 +3,7 @@ import { animate, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { tapsHeld } from './screen-change';
 import { Icon, type IconName } from './brand';
+import { haptic } from './haptics';
 
 /**
  * Piezas de interfaz compartidas, dirección "Paño y ficha" (ver DESIGN.md). Botones y campos
@@ -11,17 +12,19 @@ import { Icon, type IconName } from './brand';
 
 type ButtonVariant = 'primary' | 'brand' | 'secondary' | 'danger' | 'ghost';
 
-const VARIANTS: Record<ButtonVariant, string> = {
+/**
+ * Cada botón es una ficha en relieve (pulido 17-dic-2026): un canto oscuro abajo y la cara encima. Al
+ * tocarlo la cara se hunde en 40 ms y sube con un rebote corto; solo se mueve con `transform`, que el
+ * WebView del celular pinta sin trabarse. Los de color llevan un brillo que cruza una vez al aparecer.
+ */
+const VARIANTS: Record<Exclude<ButtonVariant, 'ghost'>, string> = {
   // Verde paño: lo que suma (abrir la mesa, autorizar, guardar).
-  primary:
-    'bg-gradient-to-b from-felt-500 to-felt-700 text-ivory-50 shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_10px_24px_-12px_rgb(23_168_92/0.8)]',
+  primary: 'btn-chip btn-primary',
   // Rojo ficha: la acción principal de la marca (empezar algo nuevo).
-  brand:
-    'bg-gradient-to-b from-chip-500 to-chip-700 text-ivory-50 shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_10px_24px_-12px_rgb(224_30_47/0.8)]',
-  secondary: 'border border-white/10 bg-ink-800/80 text-ivory-100',
+  brand: 'btn-chip btn-brand',
+  secondary: 'btn-chip btn-secondary',
   // Destructivo: borde rojo, nunca relleno, para no confundirse con la marca.
-  danger: 'border border-chip-500/70 bg-chip-900/40 text-chip-300',
-  ghost: 'text-ivory-300',
+  danger: 'btn-chip btn-danger',
 };
 
 export function Button({
@@ -31,6 +34,8 @@ export function Button({
   disabled = false,
   type = 'button',
   icon,
+  size = 'md',
+  busy = false,
 }: {
   readonly children: ReactNode;
   readonly onClick?: () => void;
@@ -38,7 +43,17 @@ export function Button({
   readonly disabled?: boolean;
   readonly type?: 'button' | 'submit';
   readonly icon?: IconName;
+  /** `lg` para la acción principal de la pantalla. */
+  readonly size?: 'md' | 'lg';
+  /** Mientras corre la acción: gira una ficha en lugar del texto, sin cambiar el ancho. */
+  readonly busy?: boolean;
 }): React.JSX.Element {
+  const content = (
+    <>
+      {icon === undefined ? null : <Icon name={icon} size={size === 'lg' ? 22 : 20} />}
+      {children}
+    </>
+  );
   return (
     <button
       type={type}
@@ -48,14 +63,66 @@ export function Button({
           event.preventDefault();
           return;
         }
+        haptic(variant === 'danger' ? 'heavy' : 'tap');
         onClick?.();
       }}
-      disabled={disabled}
-      className={`flex items-center gap-2 rounded-2xl text-base font-bold tracking-tight transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-45 disabled:active:scale-100 ${variant === 'ghost' ? 'min-h-11 self-start px-1' : 'min-h-13 w-full justify-center px-4 py-3'} ${VARIANTS[variant]}`}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      className={
+        variant === 'ghost'
+          ? 'flex min-h-11 items-center gap-2 self-start rounded-xl px-1 text-base font-bold tracking-tight text-ivory-300 transition-[color,transform] duration-150 ease-out active:scale-[0.96] active:text-ivory-50 disabled:opacity-45'
+          : `w-full ${VARIANTS[variant]} ${size === 'lg' ? 'btn-lg' : ''}`
+      }
     >
-      {icon === undefined ? null : <Icon name={icon} size={20} />}
-      {children}
+      {variant === 'ghost' ? (
+        content
+      ) : (
+        <>
+          <span aria-hidden="true" className="btn-edge" />
+          <span className="btn-front">
+            <span className="btn-label flex items-center gap-2">{content}</span>
+            {busy ? (
+              <span className="absolute inset-0 flex items-center justify-center">
+                <ChipSpinner />
+              </span>
+            ) : null}
+          </span>
+        </>
+      )}
     </button>
+  );
+}
+
+/** Una ficha punteada que gira: "estoy en eso". Con movimiento reducido se queda quieta. */
+export function ChipSpinner({ size = 22 }: { readonly size?: number }): React.JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className="animate-spin [animation-duration:900ms]"
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.25"
+        strokeWidth="3"
+      />
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeDasharray="5 4.4"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
