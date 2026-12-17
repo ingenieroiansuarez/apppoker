@@ -12,7 +12,12 @@ export default defineConfig({
       thresholds: {
         'packages/core/src/**': { lines: 100, branches: 100, functions: 100, statements: 100 },
         'packages/application/src/**': { lines: 90, branches: 90, functions: 90, statements: 90 },
-        'packages/storage-sqlite/src/**': { lines: 90, branches: 90, functions: 90, statements: 90 },
+        'packages/storage-sqlite/src/**': {
+          lines: 90,
+          branches: 90,
+          functions: 90,
+          statements: 90,
+        },
       },
     },
   },

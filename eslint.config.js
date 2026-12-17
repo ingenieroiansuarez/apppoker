@@ -19,7 +19,13 @@ const boundary = (/** @type {string[]} */ forbidden, /** @type {string} */ why) 
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/coverage/**', 'apps/app/android/**', '**/*.config.*', 'eslint.config.js'],
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      'apps/app/android/**',
+      '**/*.config.*',
+      'eslint.config.js',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
@@ -42,7 +48,14 @@ export default tseslint.config(
     files: ['packages/core/src/**/*.ts'],
     rules: {
       ...boundary(
-        ['@poker/application', '@poker/storage-sqlite', '@poker/app', 'react', 'sql.js', '@capacitor/*'],
+        [
+          '@poker/application',
+          '@poker/storage-sqlite',
+          '@poker/app',
+          'react',
+          'sql.js',
+          '@capacitor/*',
+        ],
         'core es puro: solo puede importar @noble/hashes (docs/07, DT-002).',
       ),
       'no-restricted-globals': [
@@ -52,7 +65,11 @@ export default tseslint.config(
       'no-restricted-properties': [
         'error',
         { object: 'Math', property: 'random', message: 'core es determinista.' },
-        { object: 'Date', property: 'now', message: 'core no lee la hora: la recibe como parámetro.' },
+        {
+          object: 'Date',
+          property: 'now',
+          message: 'core no lee la hora: la recibe como parámetro.',
+        },
       ],
       'no-restricted-syntax': [
         'error',
