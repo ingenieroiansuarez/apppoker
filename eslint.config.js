@@ -1,5 +1,6 @@
 // @ts-check
 import js from '@eslint/js';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -90,6 +91,11 @@ export default tseslint.config(
   {
     files: ['packages/storage-sqlite/src/**/*.ts'],
     rules: boundary(['@poker/app', 'react'], 'storage no conoce la interfaz (docs/07, DT-002).'),
+  },
+  {
+    files: ['apps/app/src/**/*.{ts,tsx}'],
+    ...reactHooks.configs.flat['recommended-latest'],
+    languageOptions: { globals: { ...globals.browser } },
   },
   {
     files: ['**/*.test.ts', '**/*.test.tsx'],
