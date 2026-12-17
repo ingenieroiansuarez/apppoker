@@ -1,8 +1,10 @@
 name: APK Android
 
 # Compila el APK firmado y lo deja como artefacto de la corrida (se descarga
-# desde la pestaña Actions). NO publica un Release: eso siempre se le pregunta
-# al dueño antes (CLAUDE.md).
+# desde la pestaña Actions). El APK DE PRUEBA además se publica en el pre-release
+# "prueba", que se reemplaza en cada compilación (aprobado por el dueño el
+# 2026-12-17), para bajarlo directo desde el celular sin el zip. Un Release de
+# verdad (el APK de release) siempre se le pregunta al dueño antes (CLAUDE.md).
 
 on:
   pull_request:
@@ -22,6 +24,9 @@ jobs:
     name: Compilar y firmar el APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      # Solo para reemplazar el pre-release "prueba" (nunca un Release de verdad).
+      contents: write
     env:
       APP_VERSION_CODE: ${{ github.run_number }}
       APP_VERSION_NAME: 0.1.${{ github.run_number }}
@@ -109,6 +114,34 @@ jobs:
           path: out/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      # El pre-release "prueba": siempre el último APK de prueba, en un link fijo.
+      # No corre en PR que vengan de un fork (no tienen permiso de escribir).
+      - name: Publicar el APK de prueba en el pre-release "prueba"
+        if: >-
+          env.ANDROID_KEYSTORE_PATH == '' &&
+          (github.event_name != 'pull_request' ||
+           github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          gh release delete prueba --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          cp out/*.apk out/cuentas-poker-prueba.apk
+          {
+            echo "APK DE PRUEBA $APP_VERSION_NAME, de la rama \`$BRANCH\` (commit ${COMMIT::7})."
+            echo
+            echo "Se reemplaza solo en cada compilación. Está firmado con la llave de desarrollo:"
+            echo "no es para Google Play. Para instalarlo, ábrelo desde el celular y permite"
+            echo "instalar apps de esta fuente."
+          } > "$RUNNER_TEMP/notas.md"
+          gh release create prueba out/cuentas-poker-prueba.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$COMMIT" \
+            --prerelease --latest=false \
+            --title "APK de prueba (el más reciente)" \
+            --notes-file "$RUNNER_TEMP/notas.md"
 
       - name: Borrar la llave del runner
         if: always()
