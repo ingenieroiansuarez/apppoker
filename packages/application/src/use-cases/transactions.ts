@@ -1,6 +1,7 @@
 import {
   attachPhoto,
   authorizeTransaction as authorizeCore,
+  authorizeWithoutProof,
   confirmTransaction,
   createTransaction,
   err,
@@ -53,7 +54,8 @@ export interface RegisterTransactionInput {
 
 /**
  * El banquero registra una entrada, recarga o add-on. Monto y fichas salen de la configuración de la
- * partida. Queda pendiente hasta tener foto y la confirmación del jugador.
+ * partida. Queda pendiente hasta tener foto y la confirmación del jugador; en una mesa sencilla queda
+ * autorizado de una vez.
  */
 export function registerTransaction(
   deps: Dependencies,
@@ -106,7 +108,15 @@ export function registerTransaction(
     const transaction: SessionTransaction = { ...created.value, sessionId: input.sessionId };
     await tx.repos.transactions.insert(transaction);
     await audit(tx, BANKER, 'transaction.create', entity(transaction), null, transaction);
-    return ok(transaction);
+    if (!session.value.simple) return ok(transaction);
+
+    // Mesa sencilla (docs/03): el banquero autoriza de una vez, sin foto ni PIN.
+    const authorized = authorizeWithoutProof(transaction, tx.now);
+    if (!authorized.ok) return authorized;
+    const updated: SessionTransaction = { ...authorized.value, sessionId: input.sessionId };
+    await tx.repos.transactions.update(updated);
+    await audit(tx, BANKER, 'transaction.authorize', entity(updated), transaction, updated);
+    return ok(updated);
   });
 }
 

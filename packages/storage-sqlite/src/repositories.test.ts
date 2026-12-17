@@ -38,6 +38,7 @@ const player = (id: string, overrides: Partial<Player> = {}): Player => ({
   pin: PIN,
   failedAttempts: 0,
   lockedUntil: null,
+  sessionId: null,
   ...overrides,
 });
 
@@ -54,6 +55,7 @@ const session = (id: string, overrides: Partial<Session> = {}): Session => ({
   settlingAt: null,
   closedAt: null,
   ledgerHash: null,
+  simple: false,
   ...overrides,
 });
 
@@ -95,6 +97,18 @@ describe('ida y vuelta: lo que se guarda es lo que se lee', () => {
     const updated = player('p1', { name: 'Ana', failedAttempts: 3 });
     await repos.players.update(updated);
     expect(await repos.players.get('p1')).toEqual(updated);
+  });
+
+  it('mesa sencilla y sus jugadores por número (solo esa noche)', async () => {
+    await repos.sessions.insert(session('s2', { simple: true }));
+    await repos.players.insert(player('n1', { pin: null, sessionId: 's2' }));
+    expect(await repos.sessions.get('s2')).toEqual(session('s2', { simple: true }));
+    expect(await repos.players.get('n1')).toEqual(player('n1', { pin: null, sessionId: 's2' }));
+    expect((await repos.sessions.get('s1'))?.simple).toBe(false);
+    expect((await repos.players.get('p1'))?.sessionId).toBeNull();
+    await expect(repos.players.insert(player('n2', { sessionId: 'no-existe' }))).rejects.toThrow(
+      'FOREIGN KEY',
+    );
   });
 
   it('partidas con y sin recarga, add-on y % de premios', async () => {

@@ -78,8 +78,9 @@ export function sqliteRepositories(db: SqlDriver): Repositories {
       list: () => many('SELECT * FROM players ORDER BY rowid', [], toPlayer),
       insert: (p) =>
         db.run(
-          `INSERT INTO players (id, name, phone, active, created_at, pin, failed_attempts, locked_until)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO players (id, name, phone, active, created_at, pin, failed_attempts, locked_until,
+             session_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             p.id,
             p.name,
@@ -89,6 +90,7 @@ export function sqliteRepositories(db: SqlDriver): Repositories {
             pinToText(p.pin),
             p.failedAttempts,
             p.lockedUntil,
+            p.sessionId,
           ],
         ),
       update: (p) =>
@@ -116,15 +118,15 @@ export function sqliteRepositories(db: SqlDriver): Repositories {
         db.run(
           `INSERT INTO sessions (type, status, house_fee, buy_in_amount, buy_in_chips, rebuy_amount,
              rebuy_chips, add_on_amount, add_on_chips, payout_bps, created_at, settling_at, closed_at,
-             ledger_hash, id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             ledger_hash, simple, id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           sessionParams(s),
         ),
       update: (s) =>
         updateOne(
           `UPDATE sessions SET type = ?, status = ?, house_fee = ?, buy_in_amount = ?, buy_in_chips = ?,
              rebuy_amount = ?, rebuy_chips = ?, add_on_amount = ?, add_on_chips = ?, payout_bps = ?,
-             created_at = ?, settling_at = ?, closed_at = ?, ledger_hash = ?
+             created_at = ?, settling_at = ?, closed_at = ?, ledger_hash = ?, simple = ?
            WHERE id = ?`,
           sessionParams(s),
           `session ${s.id}`,
@@ -362,6 +364,7 @@ function toPlayer(row: SqlRow): Player {
     pin: pinFromRow(row, 'pin'),
     failedAttempts: int(row, 'failed_attempts'),
     lockedUntil: intOrNull(row, 'locked_until'),
+    sessionId: textOrNull(row, 'session_id'),
   };
 }
 
@@ -391,6 +394,7 @@ function toSession(row: SqlRow): Session {
     settlingAt: intOrNull(row, 'settling_at'),
     closedAt: intOrNull(row, 'closed_at'),
     ledgerHash: textOrNull(row, 'ledger_hash'),
+    simple: bool(row, 'simple'),
   };
 }
 
@@ -411,6 +415,7 @@ function sessionParams(s: Session): SqlValue[] {
     s.settlingAt,
     s.closedAt,
     s.ledgerHash,
+    s.simple ? 1 : 0,
     s.id,
   ];
 }

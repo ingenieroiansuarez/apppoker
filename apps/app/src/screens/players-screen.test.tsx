@@ -40,6 +40,7 @@ const player = (id: string, name: string, active = true): Player => ({
   pin: null,
   failedAttempts: 0,
   lockedUntil: null,
+  sessionId: null,
 });
 
 describe('orden y nombres repetidos', () => {
