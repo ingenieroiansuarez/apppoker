@@ -1,4 +1,13 @@
-import { getSessionView, listPlayers, listSessions } from '@poker/application';
+import {
+  configureClock,
+  createSimpleCashGame,
+  getClock,
+  getSessionView,
+  listPlayers,
+  listSessions,
+  runClock,
+} from '@poker/application';
+import { generateBlindStructure, sha256HexOfText } from '@poker/core';
 import { playCase1Night } from '@poker/application/testing';
 import { describe, expect, it } from 'vitest';
 import {
@@ -154,5 +163,44 @@ describe('respaldo', () => {
     const empty = await lastChange(deps.sqlite);
     await playCase1Night(deps);
     expect(await lastChange(deps.sqlite)).not.toBe(empty);
+  });
+
+  it('lleva el reloj de ciegas de la mesa, y vuelve igual', async () => {
+    const deps = await createSqliteTestDependencies();
+    const session = await createSimpleCashGame(deps, {
+      houseFee: 0,
+      buyIn: { amount: 50_000, chips: 5_000 },
+      rebuy: null,
+      playerCount: 3,
+    });
+    if (!session.ok) throw new Error('mesa');
+    const levels = generateBlindStructure({
+      startingSmallBlind: 50,
+      levels: 4,
+      minutesPerLevel: 20,
+      breakEvery: 2,
+      breakMinutes: 10,
+    });
+    await configureClock(deps, { sessionId: session.value.id, levels, warningSeconds: 60 });
+    await runClock(deps, { sessionId: session.value.id, action: { kind: 'start' } });
+    const clock = await getClock(deps, session.value.id);
+
+    const backup = roundTrip(await exportBackup(deps.sqlite, NOW));
+    if (backup === null) throw new Error('respaldo inválido');
+    const fresh = await createSqliteTestDependencies();
+    expect((await restoreBackup(fresh.sqlite, backup, AUDIT)).ok).toBe(true);
+    expect(await getClock(fresh, session.value.id)).toEqual(clock);
+  });
+
+  it('un respaldo de antes del reloj se sigue pudiendo leer', async () => {
+    const { backup } = await backupOfCase1Night();
+    const older: Partial<Record<string, unknown>> = { ...backup.tables };
+    delete older['session_clocks'];
+    const file = { ...backup, tables: older, checksum: sha256HexOfText(JSON.stringify(older)) };
+    const parsed = parseBackup(JSON.stringify(file));
+    expect(parsed?.tables.session_clocks).toEqual([]);
+    const fresh = await createSqliteTestDependencies();
+    if (parsed === null) throw new Error('respaldo inválido');
+    expect((await restoreBackup(fresh.sqlite, parsed, AUDIT)).ok).toBe(true);
   });
 });

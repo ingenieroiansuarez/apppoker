@@ -19,6 +19,7 @@ export const BACKUP_VERSION = 1;
 export const BACKUP_TABLES = [
   'settings',
   'sessions',
+  'session_clocks',
   'players',
   'session_players',
   'transactions',
@@ -31,6 +32,9 @@ export const BACKUP_TABLES = [
 ] as const;
 
 export type BackupTable = (typeof BACKUP_TABLES)[number];
+
+/** Tablas que llegaron después del primer formato: un respaldo viejo no las trae y se toman vacías. */
+const ADDED_LATER: readonly BackupTable[] = ['session_clocks'];
 
 export interface Backup {
   readonly format: typeof BACKUP_FORMAT;
@@ -107,14 +111,19 @@ export function parseBackup(text: string): Backup | null {
   const tables = data['tables'];
   if (!isObject(tables)) return null;
   for (const table of BACKUP_TABLES) {
-    const rows = tables[table];
+    const rows = tables[table] ?? (ADDED_LATER.includes(table) ? [] : undefined);
     if (!Array.isArray(rows)) return null;
     for (const row of rows) {
       if (!isObject(row) || !Object.values(row).every(isSqlValue)) return null;
     }
   }
   const backup = data as unknown as Backup;
-  return checksumOf(backup.tables) === backup.checksum ? backup : null;
+  if (checksumOf(backup.tables) !== backup.checksum) return null;
+  // La huella se revisa con las tablas tal como vinieron; después se completan las que faltan.
+  const given = backup.tables as Partial<Record<BackupTable, readonly SqlRow[]>>;
+  const complete = { ...backup.tables } as Record<BackupTable, readonly SqlRow[]>;
+  for (const table of ADDED_LATER) complete[table] = given[table] ?? [];
+  return { ...backup, tables: complete };
 }
 
 async function columnsOf(driver: SqlDriver, table: BackupTable): Promise<Set<string>> {

@@ -41,6 +41,7 @@ describe('migraciones', () => {
       'payouts',
       'players',
       'schema_migrations',
+      'session_clocks',
       'session_players',
       'sessions',
       'settings',

@@ -1,4 +1,6 @@
 import type {
+  BlindLevel,
+  ClockStatus,
   ExpensePayer,
   PaymentMethod,
   PayoutRecipient,
@@ -160,4 +162,20 @@ export interface AuditEntry {
   readonly entityId: string;
   readonly before: unknown;
   readonly after: unknown;
+}
+
+/**
+ * Reloj de ciegas de una partida (docs/03, "Reglas formales del reloj"). Se guarda el ancla, no el
+ * nivel actual: el nivel se deriva con `viewClock` de `core`.
+ */
+export interface SessionClock {
+  readonly sessionId: string;
+  readonly levels: readonly BlindLevel[];
+  readonly status: ClockStatus;
+  readonly anchorLevel: number;
+  readonly anchorStartedAt: number;
+  readonly pausedAt: number | null;
+  /** Aviso previo antes de cada cambio de nivel; 0 = sin aviso. */
+  readonly warningSeconds: number;
+  readonly updatedAt: number;
 }
