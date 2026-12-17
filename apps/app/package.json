@@ -11,6 +11,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@capacitor-community/sqlite": "9.0.0",
+    "@capacitor/android": "9.2.0",
+    "@capacitor/camera": "9.0.1",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/local-notifications": "9.0.0",
     "@poker/application": "workspace:*",
     "@poker/core": "workspace:*",
     "@poker/storage-sqlite": "workspace:*",
@@ -19,6 +24,7 @@
     "sql.js": "1.17.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.2.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",

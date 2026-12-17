@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cuentas Póker</string>
+    <string name="title_activity_main">Cuentas Póker</string>
+    <string name="package_name">co.cuentaspoker.app</string>
+    <string name="custom_url_scheme">co.cuentaspoker.app</string>
+</resources>

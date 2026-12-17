@@ -1,0 +1,92 @@
+name: APK Android
+
+# Compila el APK firmado y lo deja como artefacto de la corrida (se descarga
+# desde la pestaña Actions). NO publica un Release: eso siempre se le pregunta
+# al dueño antes (CLAUDE.md).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Compilar y firmar el APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
+      APP_VERSION_NAME: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Compilar la web y copiarla al proyecto Android
+        run: |
+          pnpm --filter @poker/app build
+          pnpm --filter @poker/app exec cap sync android
+
+      # La llave existe solo en los secretos del repo. Se escribe en el disco
+      # temporal del runner y se borra al final, pase lo que pase.
+      - name: Preparar la llave de firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No hay llave de firma (por ejemplo, en un PR desde un fork). El APK sale sin firmar."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Compilar el APK de release
+        working-directory: apps/app/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Verificar la firma
+        if: env.ANDROID_KEYSTORE_PATH != ''
+        run: |
+          APK=apps/app/android/app/build/outputs/apk/release/app-release.apk
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          mkdir -p out
+          cp "$APK" "out/cuentas-poker-$APP_VERSION_NAME.apk"
+
+      - name: Borrar la llave del runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Subir el APK
+        if: env.ANDROID_KEYSTORE_PATH != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: cuentas-poker-${{ env.APP_VERSION_NAME }}
+          path: out/*.apk
+          if-no-files-found: error
+          retention-days: 30
