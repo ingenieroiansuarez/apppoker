@@ -2,7 +2,7 @@ import { getSettings, setBankerPin, type Dependencies } from '@poker/application
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { testDeps } from './testing/test-deps';
+import { testDeps, testPhotos } from './testing/test-deps';
 
 afterEach(cleanup);
 
@@ -14,7 +14,7 @@ function typePin(pin: string): void {
 
 async function renderApp(deps?: Dependencies): Promise<Dependencies> {
   const ready = deps ?? (await testDeps());
-  render(<App deps={ready} runSelfTest={pending} />);
+  render(<App deps={ready} photos={testPhotos()} runSelfTest={pending} />);
   return ready;
 }
 
@@ -68,13 +68,13 @@ async function openApp(): Promise<Dependencies> {
   await screen.findByText('Escribe tu PIN de banquero');
   typePin('2580');
   await screen.findByRole('navigation', { name: 'Secciones' });
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
   return deps;
 }
 
 describe('ajustes', () => {
   it('muestra los valores por defecto: $100.000 de cuota y 10.000 fichas por $100.000', async () => {
     await openApp();
-    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
     const fee = await screen.findByLabelText<HTMLInputElement>('Cuota de la casa por noche');
     expect(fee.value).toBe('100.000');
     expect(screen.getByText('$100.000 son 10.000 fichas.')).toBeDefined();
@@ -159,7 +159,7 @@ describe('si la base no abre', () => {
       ...deps,
       uow: { run: () => Promise.reject(new Error('disco lleno')) },
     };
-    render(<App deps={broken} runSelfTest={pending} />);
+    render(<App deps={broken} photos={testPhotos()} runSelfTest={pending} />);
     expect((await screen.findByRole('alert')).textContent).toContain('disco lleno');
   });
 });

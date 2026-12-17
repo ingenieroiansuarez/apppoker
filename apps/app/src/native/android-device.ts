@@ -3,6 +3,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { sha256HexOfBytes } from '@poker/core';
 import type { AlarmCheck, DeviceServices, PhotoCheck } from '../device';
+import { base64ToBytes, bytesToBase64 } from '../photos';
 
 /**
  * Canal de las alarmas: lo crea MainActivity.java con el volumen de ALARMA y un sonido propio.
@@ -72,17 +73,4 @@ export const androidDevice: DeviceServices = {
 async function asBase64(data: string | Blob): Promise<string> {
   if (typeof data === 'string') return data;
   return bytesToBase64(new Uint8Array(await data.arrayBuffer()));
-}
-
-export function base64ToBytes(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
 }
