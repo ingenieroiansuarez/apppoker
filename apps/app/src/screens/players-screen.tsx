@@ -3,15 +3,18 @@ import {
   listPlayers,
   resetPlayerPin,
   setPlayerActive,
+  unlockApp,
   updatePlayer,
   type Player,
 } from '@poker/application';
 import { useCallback, useEffect, useState } from 'react';
 import { useDeps } from '../deps-context';
+import { BACK_LEVEL, useBackHandler } from '../back-button';
+import { useScreenChange } from '../screen-change';
 import { messageFor } from '../messages';
 import { NewPinFlow } from '../new-pin-flow';
 import { useContacts } from '../contacts';
-import { Button, ChipAvatar, ErrorText, Notice, Section, TextField } from '../ui';
+import { Button, ChipAvatar, ErrorText, Notice, PinPad, runBusy, Section, TextField } from '../ui';
 import { Icon } from '../brand';
 import { HandOver } from './hand-over';
 
@@ -37,12 +40,27 @@ type View =
   | { readonly kind: 'new' }
   | { readonly kind: 'new-pin'; readonly name: string; readonly phone: string }
   | { readonly kind: 'detail'; readonly playerId: string }
-  | { readonly kind: 'reset-pin'; readonly playerId: string };
+  | { readonly kind: 'reset-pin'; readonly playerId: string; readonly bankerPin: string | null };
 
 export function PlayersScreen(): React.JSX.Element {
   const deps = useDeps();
   const [players, setPlayers] = useState<Player[] | null>(null);
   const [view, setView] = useState<View>({ kind: 'list' });
+  useScreenChange(view);
+  useBackHandler(
+    BACK_LEVEL.tab,
+    view.kind === 'list'
+      ? null
+      : () => {
+          setView(
+            view.kind === 'reset-pin'
+              ? { kind: 'detail', playerId: view.playerId }
+              : view.kind === 'new-pin'
+                ? { kind: 'new' }
+                : { kind: 'list' },
+          );
+        },
+  );
   const [notice, setNotice] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -146,7 +164,7 @@ export function PlayersScreen(): React.JSX.Element {
           notice={notice}
           onResetPin={() => {
             setNotice(null);
-            setView({ kind: 'reset-pin', playerId: player.id });
+            setView({ kind: 'reset-pin', playerId: player.id, bankerPin: null });
           }}
         />
       );
@@ -154,6 +172,36 @@ export function PlayersScreen(): React.JSX.Element {
     case 'reset-pin': {
       const player = players.find((p) => p.id === view.playerId);
       if (player === undefined) throw new Error(`Jugador ${view.playerId} no está en la lista`);
+      const bankerPin = view.bankerPin;
+      if (bankerPin === null) {
+        // Solo la banca reinicia un PIN (docs/01).
+        return (
+          <div className="flex flex-col gap-4">
+            <Section title={`PIN nuevo para ${player.name}`}>
+              <p className="mb-4 text-sm text-ink-300">
+                Primero la banca pone su PIN. Después le pasas el celular a {player.name}.
+              </p>
+              <PinPad
+                title="PIN de la banca"
+                onComplete={async (pin) => {
+                  const result = await unlockApp(deps, pin);
+                  if (!result.ok) return messageFor(result.error);
+                  setView({ kind: 'reset-pin', playerId: player.id, bankerPin: pin });
+                  return null;
+                }}
+              />
+            </Section>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setView({ kind: 'detail', playerId: player.id });
+              }}
+            >
+              Cancelar
+            </Button>
+          </div>
+        );
+      }
       return (
         <HandOver
           name={player.name}
@@ -164,7 +212,11 @@ export function PlayersScreen(): React.JSX.Element {
           <NewPinFlow
             title={`${player.name}: escribe tu PIN nuevo`}
             onPin={async (pin) => {
-              const result = await resetPlayerPin(deps, { playerId: player.id, newPin: pin });
+              const result = await resetPlayerPin(deps, {
+                playerId: player.id,
+                newPin: pin,
+                bankerPin,
+              });
               if (!result.ok) return messageFor(result.error);
               await reload();
               setNotice(`${player.name} tiene PIN nuevo.`);
@@ -300,10 +352,7 @@ function PlayerForm({
       );
       return;
     }
-    setBusy(true);
-    const failure = await onSubmit(name.trim(), phone);
-    setBusy(false);
-    setError(failure);
+    await runBusy(setBusy, setError, () => onSubmit(name.trim(), phone));
   };
 
   return (

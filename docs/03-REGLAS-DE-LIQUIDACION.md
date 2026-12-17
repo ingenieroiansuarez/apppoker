@@ -16,6 +16,18 @@ Todo esto vive en `packages/core` como funciones puras, con pruebas Vitest. Los 
   entra a la lista del grupo ni al ranking. En la mesa sencilla **el banquero registra y autoriza cada
   movimiento de una vez, sin foto y sin el PIN del jugador** (decisión del dueño). Por eso en la mesa
   sencilla nadie queda BLOQUEADO. La liquidación y el cuadre son los mismos de las demás mesas.
+- **(2026-12-17) Control en la mesa** (revisión de QA, `docs/qa/2026-12-17-revision.md`):
+  - **Fichas en juego** = fichas de los movimientos que cuentan (autorizados, ni rechazados ni anulados)
+    − las fichas anotadas a los que ya se fueron. **Un jugador que se va antes no puede irse con más
+    fichas de las que hay en juego.** La salida se puede **corregir** con motivo (el jugador vuelve a la
+    mesa y se anota otra vez); queda en `audit_log`.
+  - **Una foto es el comprobante de un solo movimiento.** No se acepta una foto (misma huella SHA-256) que
+    ya respalda otro movimiento vigente; sí la de uno rechazado o anulado (por ejemplo, para registrarlo
+    bien).
+  - **BLOQUEADO es en todas las mesas:** un jugador con un movimiento sin resolver en una mesa abierta no
+    puede comprar en ninguna otra.
+  - **La entrada no se anula mientras haya recargas o add-ons vigentes** de ese jugador en esa mesa: se
+    anulan primero esos.
 - **(v2) Orden de asiento:** el orden en que cada jugador entró a la partida. Es la clave estable de desempate.
 
 ## Reglas

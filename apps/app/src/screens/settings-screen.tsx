@@ -1,8 +1,11 @@
 import { getSettings, updateSettings, type Settings } from '@poker/application';
 import { useEffect, useState } from 'react';
+import { useBackups } from '../backups';
 import { useDeps } from '../deps-context';
+import { formatWhen, sentence } from '../labels';
 import { messageFor } from '../messages';
-import { Button, ErrorText, groupThousands, NumberField, Section, TextField } from '../ui';
+import { RestoreBackup } from '../restore-backup';
+import { Button, ErrorText, groupThousands, Notice, NumberField, Section, TextField } from '../ui';
 
 interface Form {
   readonly houseName: string;
@@ -32,9 +35,12 @@ function chipsHint(chipValue: number | null): string {
 export function SettingsScreen({
   onChangePin,
   onLock,
+  onRestored,
 }: {
   readonly onChangePin: () => void;
   readonly onLock: () => void;
+  /** Se restauró un respaldo: la app se vuelve a abrir con el PIN del respaldo. */
+  readonly onRestored: () => void;
 }): React.JSX.Element {
   const deps = useDeps();
   const [form, setForm] = useState<Form | null>(null);
@@ -76,8 +82,9 @@ export function SettingsScreen({
       defaultHouseFee: form.defaultHouseFee,
       defaultChipValue: form.defaultChipValue,
       accounts: { nequi: form.nequi, daviplata: form.daviplata, bank: form.bank },
+    }).finally(() => {
+      setBusy(false);
     });
-    setBusy(false);
     if (result.ok) {
       setForm(toForm(result.value));
       setError(null);
@@ -158,6 +165,7 @@ export function SettingsScreen({
           </Button>
         </form>
       </Section>
+      <BackupSection onRestored={onRestored} />
       <Section title="Seguridad">
         <div className="flex flex-col gap-3">
           <Button variant="secondary" icon="lock" onClick={onChangePin}>
@@ -169,5 +177,72 @@ export function SettingsScreen({
         </div>
       </Section>
     </div>
+  );
+}
+
+/** Respaldo: guardar uno ahora, cuándo fue el último automático, y restaurar en un celular nuevo. */
+function BackupSection({
+  onRestored,
+}: {
+  readonly onRestored: () => void;
+}): React.JSX.Element | null {
+  const backups = useBackups();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (backups === null) return null;
+  const last = backups.lastAutoSave();
+
+  return (
+    <Section title="Respaldo">
+      <div className="flex flex-col gap-3">
+        <Notice
+          tone="warn"
+          text={
+            backups.lastError() === null
+              ? null
+              : `El último respaldo automático no se pudo guardar: ${backups.lastError() ?? ''}`
+          }
+        />
+        <p className="text-sm text-ink-300">
+          {last === null
+            ? 'Los respaldos quedan en Documentos/CuentasPoker del celular. Guarda uno y mándalo por WhatsApp o pásalo al computador.'
+            : `Respaldo automático en Documentos/CuentasPoker. El último: ${sentence(formatWhen(last))}`}
+        </p>
+        <Button
+          icon="check"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            setNotice(null);
+            backups
+              .saveNow()
+              .then(
+                (where) => {
+                  setNotice(`Respaldo guardado en ${where}.`);
+                },
+                (failure: unknown) => {
+                  setError(
+                    failure instanceof Error ? failure.message : 'No se pudo guardar el respaldo.',
+                  );
+                },
+              )
+              .finally(() => {
+                setBusy(false);
+              });
+          }}
+        >
+          Guardar un respaldo ahora
+        </Button>
+        <Notice text={notice} />
+        <ErrorText message={error} />
+        <RestoreBackup onRestored={onRestored} />
+        <p className="text-xs text-ink-400">
+          Restaurar solo funciona en una app sin jugadores ni mesas (un celular nuevo o la app
+          reinstalada): nada se borra ni se mezcla.
+        </p>
+      </div>
+    </Section>
   );
 }

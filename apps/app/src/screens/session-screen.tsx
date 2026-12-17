@@ -6,14 +6,17 @@ import {
   numberedName,
   recordPlayerLeft,
   registerTransaction,
+  undoPlayerLeft,
   updatePlayer,
   voidTransaction,
   type Player,
+  type Purchase,
   type SessionPlayerView,
   type SessionTransaction,
   type SessionView,
 } from '@poker/application';
 import {
+  chipsInPlay,
   formatPesos,
   isUnresolved,
   transactionStatus,
@@ -23,6 +26,8 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '../brand';
 import { useContacts } from '../contacts';
+import { BACK_LEVEL, useBackHandler } from '../back-button';
+import { tapsHeld, useScreenChange } from '../screen-change';
 import { useDeps } from '../deps-context';
 import {
   formatWhen,
@@ -43,6 +48,7 @@ import {
   Money,
   Notice,
   NumberField,
+  runBusy,
   Section,
   TextField,
 } from '../ui';
@@ -71,6 +77,7 @@ type Panel =
   | { readonly kind: 'method'; readonly playerId: string; readonly purchase: TransactionKind }
   | { readonly kind: 'flow'; readonly transactionId: string }
   | { readonly kind: 'leave'; readonly playerId: string }
+  | { readonly kind: 'undo-leave'; readonly playerId: string }
   | { readonly kind: 'void'; readonly transactionId: string }
   | { readonly kind: 'add-player' };
 
@@ -85,7 +92,23 @@ export function SessionScreen({
   const [view, setView] = useState<SessionView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>({ kind: 'table' });
+  useScreenChange(panel);
+  // Atrás: de un formulario del jugador a su ficha; de lo demás, a la mesa. En la mesa lo atiende la
+  // lista de mesas. Un movimiento a medias lo atiende su propio flujo.
+  useBackHandler(
+    BACK_LEVEL.table,
+    panel.kind === 'table'
+      ? null
+      : () => {
+          setPanel(
+            panel.kind === 'method' || panel.kind === 'leave' || panel.kind === 'undo-leave'
+              ? { kind: 'player', playerId: panel.playerId }
+              : { kind: 'table' },
+          );
+        },
+  );
   const [notice, setNotice] = useState<string | null>(null);
+  const [seating, setSeating] = useState(false);
 
   const apply = useCallback((result: Awaited<ReturnType<typeof getSessionView>>) => {
     if (result.ok) setView(result.value);
@@ -148,6 +171,9 @@ export function SessionScreen({
           onLeave={() => {
             setPanel({ kind: 'leave', playerId: seat.player.id });
           }}
+          onUndoLeave={() => {
+            setPanel({ kind: 'undo-leave', playerId: seat.player.id });
+          }}
           onBack={() => {
             backToTable(null);
           }}
@@ -198,7 +224,7 @@ export function SessionScreen({
           onFinished={backToTable}
           onLeave={() => {
             backToTable(
-              `${nameOf(transaction.playerId)} queda BLOQUEADO hasta resolver su movimiento.`,
+              `${nameOf(transaction.playerId)} queda en BLOQUEO hasta resolver su movimiento.`,
             );
           }}
         />
@@ -208,6 +234,11 @@ export function SessionScreen({
       return (
         <LeaveForm
           name={nameOf(panel.playerId)}
+          max={chipsInPlay(
+            view.transactions,
+            view.players.flatMap((p) => (p.seat.leftAt === null ? [] : [p.seat.finalChips ?? 0])),
+          )}
+          buyIn={view.session.buyIn}
           onConfirm={async (finalChips) => {
             const result = await recordPlayerLeft(deps, {
               sessionId,
@@ -222,6 +253,28 @@ export function SessionScreen({
           }}
           onCancel={() => {
             setPanel({ kind: 'player', playerId: panel.playerId });
+          }}
+        />
+      );
+    case 'undo-leave':
+      return (
+        <ReasonForm
+          title={`Corregir la salida: ${nameOf(panel.playerId)}`}
+          detail="Vuelve a la mesa y anotas otra vez sus fichas. La salida anterior queda en el historial con el motivo."
+          confirmLabel="Corregir la salida"
+          onCancel={() => {
+            setPanel({ kind: 'player', playerId: panel.playerId });
+          }}
+          onConfirm={async (reason) => {
+            const result = await undoPlayerLeft(deps, {
+              sessionId,
+              playerId: panel.playerId,
+              reason,
+            });
+            if (!result.ok) return messageFor(result.error);
+            await reload();
+            setPanel({ kind: 'player', playerId: panel.playerId });
+            return null;
           }}
         />
       );
@@ -370,15 +423,16 @@ export function SessionScreen({
                   setPanel({ kind: 'add-player' });
                   return;
                 }
-                void addNumberedPlayer(deps, { sessionId }).then(async (result) => {
-                  setNotice(
-                    result.ok
-                      ? `Se sentó ${numberedName(result.value.seat)}.`
-                      : messageFor(result.error),
-                  );
+                // Un doble toque no sienta a dos: nada se borra, quedarían para siempre.
+                void runBusy(setSeating, setNotice, async () => {
+                  const result = await addNumberedPlayer(deps, { sessionId });
                   await reload();
+                  return result.ok
+                    ? `Se sentó ${numberedName(result.value.seat)}.`
+                    : messageFor(result.error);
                 });
               }}
+              disabled={seating}
             >
               Sentar a otro jugador
             </Button>
@@ -554,6 +608,7 @@ function PlayerPanel({
   onBuy,
   onContinue,
   onLeave,
+  onUndoLeave,
   onBack,
 }: {
   readonly view: SessionView;
@@ -563,6 +618,7 @@ function PlayerPanel({
   readonly onBuy: (purchase: TransactionKind) => void;
   readonly onContinue: (transactionId: string) => void;
   readonly onLeave: () => void;
+  readonly onUndoLeave: () => void;
   readonly onBack: () => void;
 }): React.JSX.Element {
   const name = seat.player.name;
@@ -586,9 +642,16 @@ function PlayerPanel({
         </p>
         <div className="flex flex-col gap-3">
           {left ? (
-            <p className="text-sm text-ink-300">
-              Se fue con {groupThousands(seat.seat.finalChips ?? 0)} fichas. Se le paga al cierre.
-            </p>
+            <>
+              <p className="text-sm text-ink-300">
+                Se fue con {groupThousands(seat.seat.finalChips ?? 0)} fichas. Se le paga al cierre.
+              </p>
+              {view.session.status === 'open' ? (
+                <Button variant="secondary" onClick={onUndoLeave}>
+                  Corregir la salida
+                </Button>
+              ) : null}
+            </>
           ) : pending !== undefined ? (
             <>
               <p className="text-sm font-semibold text-chip-300">
@@ -664,11 +727,7 @@ function RenameForm({
             setError('Escribe el nombre.');
             return;
           }
-          setBusy(true);
-          void onRename(value.trim(), phoneValue).then((failure) => {
-            setBusy(false);
-            setError(failure);
-          });
+          void runBusy(setBusy, setError, () => onRename(value.trim(), phoneValue));
         }}
       >
         {contacts === null ? null : (
@@ -742,11 +801,8 @@ function MethodPicker({
             type="button"
             disabled={busy}
             onClick={() => {
-              setBusy(true);
-              void onPick(method).then((failure) => {
-                setBusy(false);
-                setError(failure);
-              });
+              if (tapsHeld()) return;
+              void runBusy(setBusy, setError, () => onPick(method));
             }}
             className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-ink-800 to-ink-900 text-lg font-bold text-ivory-50 transition-transform active:scale-95 active:border-felt-500/60 disabled:opacity-50"
           >
@@ -765,12 +821,23 @@ function MethodPicker({
   );
 }
 
+/** "Equivalen a $120.000.", con el valor de la ficha de la entrada; vacío si no da pesos enteros. */
+export function chipsWorth(chips: number, buyIn: Purchase): string {
+  const pesos = chips * buyIn.amount;
+  return pesos % buyIn.chips === 0 ? `Equivalen a ${formatPesos(pesos / buyIn.chips)}.` : '';
+}
+
 function LeaveForm({
   name,
+  max,
+  buyIn,
   onConfirm,
   onCancel,
 }: {
   readonly name: string;
+  /** Fichas en juego: nadie se va con más (docs/03). */
+  readonly max: number;
+  readonly buyIn: Purchase;
   readonly onConfirm: (finalChips: number) => Promise<string | null>;
   readonly onCancel: () => void;
 }): React.JSX.Element {
@@ -784,6 +851,10 @@ function LeaveForm({
           event.preventDefault();
           if (chips === null) {
             setError('Cuenta sus fichas y escríbelas (0 si no le quedó nada).');
+            return;
+          }
+          if (chips > max) {
+            setError(`No hay tantas fichas en juego: como mucho ${groupThousands(max)}.`);
             return;
           }
           void onConfirm(chips).then(setError);
@@ -801,6 +872,10 @@ function LeaveForm({
             setError(null);
           }}
         />
+        <p className="text-sm text-ink-400">
+          En juego hay {groupThousands(max)} fichas.
+          {chips === null || chips > max ? null : ` ${chipsWorth(chips, buyIn)}`}
+        </p>
         <ErrorText message={error} />
         <Button type="submit">Anotar las fichas</Button>
         <Button variant="secondary" onClick={onCancel}>

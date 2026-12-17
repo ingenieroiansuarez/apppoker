@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { pending } from './testing/builders';
+import { authorized, pending } from './testing/builders';
 import {
   attachPhoto,
   authorizeTransaction,
+  chipsInPlay,
   authorizeWithoutProof,
   confirmTransaction,
   countsTowardPot,
@@ -181,5 +182,24 @@ describe('isPlayerBlocked (regla de bloqueo)', () => {
     const done = unwrap(authorizeTransaction(ready(), 20));
     const rejected = unwrap(rejectTransaction(ready(), 20, 'x'));
     expect(isPlayerBlocked('p1', [done, rejected])).toBe(false);
+  });
+});
+
+describe('chipsInPlay (docs/03, "Control en la mesa")', () => {
+  it('suma las fichas de lo autorizado y resta las de quienes ya se fueron', () => {
+    const txs = [
+      authorized('p1', 100_000, 'cash', 'buy_in', 10_000),
+      authorized('p2', 100_000, 'cash', 'buy_in', 10_000),
+      authorized('p2', 50_000, 'cash', 'rebuy', 5_000),
+    ];
+    expect(chipsInPlay(txs, [])).toBe(25_000);
+    expect(chipsInPlay(txs, [12_000, 3_000])).toBe(10_000);
+  });
+
+  it('no cuenta lo pendiente, rechazado ni anulado', () => {
+    const voided = unwrap(
+      voidTransaction(authorized('p1', 1, 'cash', 'buy_in', 7_000), 9, 'Error'),
+    );
+    expect(chipsInPlay([pending('p1', 1), voided], [])).toBe(0);
   });
 });

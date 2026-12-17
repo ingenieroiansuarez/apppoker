@@ -14,6 +14,9 @@ import {
 
 export const PHOTO = 'c'.repeat(64);
 
+/** Una foto de prueba distinta por número: cada movimiento lleva su propio comprobante (docs/03). */
+export const photoNumber = (n: number): string => n.toString(16).padStart(64, 'a');
+
 export function unwrap<T>(result: Result<T, AppError>): T {
   if (!result.ok) throw new Error(`Se esperaba éxito: ${JSON.stringify(result.error)}`);
   return result.value;
@@ -54,6 +57,7 @@ export async function playCase1Night(
     }),
   );
 
+  let photos = 0;
   const buy = async (name: (typeof names)[number], kind: 'buy_in' | 'rebuy') => {
     const registered = unwrap(
       await registerTransaction(deps, {
@@ -61,7 +65,7 @@ export async function playCase1Night(
         playerId: players[name].id,
         kind,
         method: 'nequi',
-        photoSha256: PHOTO,
+        photoSha256: photoNumber((photos += 1)),
       }),
     );
     unwrap(

@@ -10,7 +10,15 @@ import { formatPesos } from '@poker/core';
 import { useEffect, useState } from 'react';
 import { useDeps } from '../deps-context';
 import { messageFor } from '../messages';
-import { Button, ChipAvatar, ErrorText, groupThousands, NumberField, Section } from '../ui';
+import {
+  Button,
+  ChipAvatar,
+  ErrorText,
+  groupThousands,
+  NumberField,
+  runBusy,
+  Section,
+} from '../ui';
 import { sortPlayers } from './players-screen';
 
 /** Fichas que da un monto con el valor de ficha, o `null` si no da un número entero. */
@@ -122,18 +130,23 @@ export function NewCashGameScreen({
           ? { amount: form.rebuy, chips: rebuyChips }
           : null,
     };
-    setBusy(true);
-    const result =
-      form.mode === 'simple'
-        ? await createSimpleCashGame(deps, { ...table, playerCount: form.count })
-        : await createCashGame(deps, { ...table, playerIds: form.seats });
-    setBusy(false);
-    if (result.ok) onCreated(result.value.id);
-    else setError(messageFor(result.error));
+    await runBusy(setBusy, setError, async () => {
+      const result =
+        form.mode === 'simple'
+          ? await createSimpleCashGame(deps, { ...table, playerCount: form.count })
+          : await createCashGame(deps, { ...table, playerIds: form.seats });
+      if (!result.ok) return messageFor(result.error);
+      onCreated(result.value.id);
+      return null;
+    });
   };
 
-  const chipsHint = (chips: number | null): string =>
-    chips === null ? 'No da fichas enteras.' : `Son ${groupThousands(chips)} fichas.`;
+  const chipsHint = (chips: number | null): string => {
+    if (form.chipValue === null || form.chipValue === 0) {
+      return 'Escribe el valor de la ficha (mayor que cero).';
+    }
+    return chips === null ? 'No da fichas enteras.' : `Son ${groupThousands(chips)} fichas.`;
+  };
 
   return (
     <form
@@ -149,7 +162,7 @@ export function NewCashGameScreen({
           edit({ mode });
         }}
       />
-      <Section title="Mesa libre nueva">
+      <Section title={form.mode === 'simple' ? 'Mesa sencilla nueva' : 'Mesa libre nueva'}>
         <div className="flex flex-col gap-4">
           <NumberField
             label="Cuota de la casa"

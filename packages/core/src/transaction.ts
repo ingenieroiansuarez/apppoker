@@ -76,6 +76,18 @@ export function countsTowardPot(tx: Transaction): boolean {
   return transactionStatus(tx) === 'authorized';
 }
 
+/**
+ * Fichas que siguen en la mesa: las de los movimientos que cuentan menos las anotadas a quienes ya se
+ * fueron (docs/03, "Control en la mesa"). Nadie se puede ir con más que esto.
+ */
+export function chipsInPlay(
+  transactions: readonly Transaction[],
+  departedChips: readonly number[],
+): number {
+  const bought = transactions.filter(countsTowardPot).reduce((sum, tx) => sum + tx.chips, 0);
+  return bought - departedChips.reduce((sum, chips) => sum + chips, 0);
+}
+
 export function isPlayerBlocked(playerId: string, transactions: readonly Transaction[]): boolean {
   return transactions.some((tx) => tx.playerId === playerId && isUnresolved(tx));
 }

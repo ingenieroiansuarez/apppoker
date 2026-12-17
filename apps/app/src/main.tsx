@@ -4,7 +4,8 @@ import { SqlJsDriver } from '@poker/storage-sqlite';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import wasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
-import { App } from './App';
+import { App, CrashScreen, StartupError } from './App';
+import type { BackupFiles } from './backups';
 import type { ContactPicker } from './contacts';
 import type { DeviceServices } from './device';
 import { runSelfTest } from './self-test';
@@ -21,6 +22,7 @@ async function start(): Promise<{
   selfTest: () => ReturnType<typeof runSelfTest>;
   device: DeviceServices | undefined;
   contacts: ContactPicker | null;
+  backupFiles: BackupFiles | undefined;
 }> {
   if (Capacitor.isNativePlatform()) {
     const [
@@ -28,12 +30,17 @@ async function start(): Promise<{
       { androidDevice },
       { androidPhotos },
       { androidContacts },
+      { androidBackupFiles },
+      { listenToBackButton },
     ] = await Promise.all([
       import('./native/native-databases'),
       import('./native/android-device'),
       import('./native/android-photos'),
       import('./native/android-contacts'),
+      import('./native/android-backup-files'),
+      import('./native/android-back-button'),
     ]);
+    await listenToBackButton();
     const deps = await createDependencies(await openMainDatabase());
     const selfTest = async () => {
       try {
@@ -48,6 +55,7 @@ async function start(): Promise<{
       selfTest,
       device: androidDevice,
       contacts: androidContacts,
+      backupFiles: androidBackupFiles,
     };
   }
   // En la web la base vive en memoria: sirve para desarrollar y para las pruebas E2E.
@@ -59,23 +67,35 @@ async function start(): Promise<{
     selfTest: () => runSelfTest(openDriver),
     device: undefined,
     contacts: null,
+    backupFiles: undefined,
   };
 }
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('Falta el elemento #root en index.html');
 
-void start().then(({ deps, photos, selfTest, device, contacts }) => {
-  createRoot(root).render(
-    <StrictMode>
-      <App
-        deps={deps}
-        photos={photos}
-        runSelfTest={selfTest}
-        device={device}
-        contacts={contacts}
-        showSplash
-      />
-    </StrictMode>,
-  );
-});
+const reactRoot = createRoot(root);
+start().then(
+  ({ deps, photos, selfTest, device, contacts, backupFiles }) => {
+    reactRoot.render(
+      <StrictMode>
+        <CrashScreen>
+          <App
+            deps={deps}
+            photos={photos}
+            runSelfTest={selfTest}
+            device={device}
+            contacts={contacts}
+            {...(backupFiles === undefined ? {} : { backupFiles })}
+            showSplash
+          />
+        </CrashScreen>
+      </StrictMode>,
+    );
+  },
+  (error: unknown) => {
+    // Sin esto la app se queda en negro (por ejemplo, una base de una versión más nueva de la app).
+    const message = error instanceof Error ? error.message : String(error);
+    reactRoot.render(<StartupError message={`No se pudo abrir la base: ${message}`} />);
+  },
+);

@@ -128,6 +128,14 @@ function repositoriesFor(state: State): Repositories {
     transactions: {
       ...keyed(state.transactions),
       listBySession: (sessionId) => bySession(state.transactions.values(), sessionId),
+      listByPlayer: (playerId) =>
+        Promise.resolve(
+          copy([...state.transactions.values()].filter((t) => t.playerId === playerId)),
+        ),
+      listByPhoto: (photo) =>
+        Promise.resolve(
+          copy([...state.transactions.values()].filter((t) => t.photoSha256 === photo)),
+        ),
     },
     expenses: {
       listBySession: (sessionId) => bySession(state.expenses, sessionId),

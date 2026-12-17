@@ -1,6 +1,7 @@
 import {
   createPlayer,
   listPlayers,
+  setBankerPin,
   unlockApp,
   type Dependencies,
   type Player,
@@ -149,11 +150,18 @@ describe('pantalla de jugadores', () => {
     expect((await listPlayers(deps))[0]?.active).toBe(true);
   });
 
-  it('reiniciar el PIN: el jugador escribe el nuevo dos veces', async () => {
-    const deps = await renderScreen((d) => add(d, 'Ana').then(() => undefined));
+  it('reiniciar el PIN: la banca pone el suyo y el jugador escribe el nuevo dos veces', async () => {
+    const deps = await renderScreen(async (d) => {
+      await setBankerPin(d, { newPin: '2580', currentPin: null });
+      await add(d, 'Ana');
+    });
     fireEvent.click(await screen.findByRole('button', { name: /Ana/ }));
     const before = (await listPlayers(deps))[0]?.pin;
     fireEvent.click(screen.getByRole('button', { name: 'Reiniciar su PIN' }));
+    expect(await screen.findByText('PIN de la banca')).toBeDefined();
+    typePin('1111');
+    expect(await screen.findByText('PIN incorrecto.')).toBeDefined();
+    typePin('2580');
     expect(await screen.findByText('Ana: escribe tu PIN nuevo')).toBeDefined();
     typePin('9876');
     await screen.findByText('Escríbelo otra vez');

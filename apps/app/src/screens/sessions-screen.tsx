@@ -1,6 +1,8 @@
 import { listSessions, type SessionSummary } from '@poker/application';
 import { useEffect, useState } from 'react';
 import { useDeps } from '../deps-context';
+import { BACK_LEVEL, useBackHandler } from '../back-button';
+import { useScreenChange } from '../screen-change';
 import { formatWhen, SESSION_STATUS_LABEL, SESSION_TYPE_LABEL } from '../labels';
 import { ChipMark, Icon } from '../brand';
 import { Button, Money, Section } from '../ui';
@@ -16,6 +18,15 @@ type View =
 export function SessionsScreen(): React.JSX.Element {
   const deps = useDeps();
   const [view, setView] = useState<View>({ kind: 'list' });
+  useScreenChange(view);
+  useBackHandler(
+    BACK_LEVEL.tab,
+    view.kind === 'list'
+      ? null
+      : () => {
+          setView({ kind: 'list' });
+        },
+  );
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
 
   useEffect(() => {
@@ -69,7 +80,7 @@ export function SessionsScreen(): React.JSX.Element {
           {current.length}
         </p>
         <p className="mt-1 mb-4 max-w-[13rem] text-sm text-ivory-300">
-          Cada peso con foto y con el PIN del jugador.
+          La plata de la noche, clara y sin discusiones.
         </p>
         <Button
           variant="brand"

@@ -54,7 +54,10 @@ packages/storage-sqlite  Repositorios SQLite, migraciones, triggers y respaldo.
 apps/app                 React + Capacitor: pantallas, alarmas y la cámara. `src/screens/` son las pantallas,
                          `src/ui.tsx` las piezas compartidas, `src/brand.tsx` el logo, la entrada y los íconos,
                          `src/services.ts` arma las dependencias y `src/messages.ts` traduce los errores. `src/native/` es lo único que toca los plugins;
-                         `src/contacts.ts` es el selector de contactos (en la web no hay).
+                         `src/contacts.ts` es el selector de contactos (en la web no hay) y `src/backups.ts` el
+                         respaldo (automático, manual y restaurar; DT-014). `src/back-button.ts` (Atrás de
+                         Android), `src/screen-change.ts` (scroll y doble toque) y `src/hand-over-mode.tsx`
+                         (sin pestañas con el celular en manos del jugador) van en DT-015.
                          `android/` es el proyecto nativo (`cap sync` copia la web y los plugins); el código propio
                          en Java está en `android/app/src/main/java/co/cuentaspoker/app/` (canal de alarmas y
                          `ContactPickerPlugin`, DT-013).

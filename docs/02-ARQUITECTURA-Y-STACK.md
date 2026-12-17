@@ -115,8 +115,12 @@ anterior.
    `audit_log`, `debts`, `debt_payments` y `expense_shares` de solo inserción. Marcar una deuda como pagada **agrega** un
    `debt_payment`; no modifica la partida cerrada.
 
-Restaurar un respaldo **reemplaza el archivo de la base completo** (no inserta fila por fila), así que no
-choca con los triggers.
+**Respaldo (DT-014, 2026-12-17).** El respaldo es un archivo JSON con todas las tablas (menos
+`schema_migrations`), la versión del esquema y una huella SHA-256 de las filas (`storage-sqlite/src/backup.ts`).
+Se restaura **solo en una base sin jugadores ni partidas**: nada se borra ni se mezcla. Las filas entran en el
+orden de sus llaves foráneas; las partidas entran abiertas y al final se ponen en su estado (cerrada, con
+huella), para que los triggers de partida cerrada no las rechacen. Todo o nada, en una transacción, y queda
+`backup.restore` en `audit_log`. Un respaldo de una versión más nueva de la app se rechaza.
 
 ## Flujo de una compra o recarga
 

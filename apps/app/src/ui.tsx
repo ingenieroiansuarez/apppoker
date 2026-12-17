@@ -1,6 +1,7 @@
 import { formatPesos } from '@poker/core';
 import { animate, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { tapsHeld } from './screen-change';
 import { Icon, type IconName } from './brand';
 
 /**
@@ -41,7 +42,14 @@ export function Button({
   return (
     <button
       type={type}
-      onClick={onClick}
+      onClick={(event) => {
+        // Un toque justo después de cambiar de panel es el segundo de un doble toque: se ignora.
+        if (tapsHeld()) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.();
+      }}
       disabled={disabled}
       className={`flex items-center gap-2 rounded-2xl text-base font-bold tracking-tight transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-45 disabled:active:scale-100 ${variant === 'ghost' ? 'min-h-11 self-start px-1' : 'min-h-13 w-full justify-center px-4 py-3'} ${VARIANTS[variant]}`}
     >
@@ -304,6 +312,35 @@ export function parseWholeNumber(text: string): number | null {
   return Number.isSafeInteger(value) ? value : null;
 }
 
+/**
+ * Lo que un campo de pesos o fichas no acepta y no debe tragarse en silencio: "3,5" no es 35 ni "-50"
+ * es 50. Devuelve el aviso, o null si se puede leer como entero.
+ */
+export function wholeNumberProblem(text: string): string | null {
+  if (/[-−]/.test(text)) return 'No puede ser negativo.';
+  if (text.includes(',')) return 'Solo números enteros, sin comas.';
+  return null;
+}
+
+/**
+ * Corre una acción de un botón: lo deja ocupado mientras tanto y siempre lo suelta, aunque la acción
+ * falle (revisión de QA, punto 16). El error de la acción, o el de la falla, queda en `setError`.
+ */
+export async function runBusy(
+  setBusy: (busy: boolean) => void,
+  setError: (error: string | null) => void,
+  work: () => Promise<string | null>,
+): Promise<void> {
+  setBusy(true);
+  try {
+    setError(await work());
+  } catch (failure) {
+    setError(failure instanceof Error ? failure.message : String(failure));
+  } finally {
+    setBusy(false);
+  }
+}
+
 /** El número con puntos de miles, como se escribe en Colombia: 100.000. */
 export function groupThousands(value: number): string {
   return formatPesos(value).replace('$', '');
@@ -327,6 +364,7 @@ export function NumberField({
   readonly prefix?: string;
 }): React.JSX.Element {
   const id = useId();
+  const [problem, setProblem] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold text-ivory-300">
@@ -344,11 +382,21 @@ export function NumberField({
           inputMode="numeric"
           autoComplete="off"
           value={value === null ? '' : groupThousands(value)}
+          aria-invalid={problem !== null}
+          aria-describedby={problem === null ? undefined : `${id}-problem`}
           onChange={(event) => {
-            onChange(parseWholeNumber(event.target.value));
+            const text = event.target.value;
+            const found = wholeNumberProblem(text);
+            setProblem(found);
+            if (found === null) onChange(parseWholeNumber(text));
           }}
         />
       </div>
+      {problem === null ? null : (
+        <p id={`${id}-problem`} className="text-sm font-semibold text-chip-300">
+          {problem}
+        </p>
+      )}
       {hint === undefined ? null : <p className="text-xs text-ink-400">{hint}</p>}
     </div>
   );

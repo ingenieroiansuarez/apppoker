@@ -157,3 +157,36 @@ y es una dependencia más que mantener al día con Capacitor.
 
 La app limpia el celular que trae la libreta (solo dígitos y el `+` del indicativo) para el WhatsApp.
 
+## DT-014 — Respaldo y cómo no perder los datos (2026-12-17)
+
+La revisión de QA (`docs/qa/2026-12-17-revision.md`) mostró que todo se perdía si se desinstalaba la app,
+se tocaba "Borrar datos" en Android, se pasaba del APK de prueba al de release o se perdía el celular. Se
+adelanta el respaldo de H2.5:
+
+| Pieza | Decisión |
+|---|---|
+| Formato | JSON con todas las tablas, versión del esquema y huella SHA-256 de las filas (`storage-sqlite/src/backup.ts`). Lleva los PIN como están guardados (PBKDF2 con sal), nunca en claro. |
+| Automático | Al abrir la app, cada 2 minutos y al irse al fondo, **si algo cambió** (cuenta y hora del último `audit_log`). Va a `Documentos/CuentasPoker/respaldo-automatico-<instalación>.json`, una carpeta pública que **sobrevive a la desinstalación**. Lleva el id de la instalación porque Android no deja sobrescribir el archivo de una instalación anterior. Si falla, Ajustes lo dice. |
+| Manual | "Guardar un respaldo ahora" en Ajustes: `respaldo-AAAA-MM-DD-HHmm.json`, para mandarlo por WhatsApp o al computador. En la web es una descarga. |
+| Restaurar | Desde la primera pantalla ("¿Vienes de otro celular?") o en Ajustes, escogiendo el archivo. Solo en una base sin jugadores ni partidas; todo o nada. Después se entra con el PIN de banquero del respaldo. |
+| Android | `hasFragileUserData` (al desinstalar, Android pregunta si conservar los datos) y `manageSpaceActivity` ("Borrar datos" abre una advertencia en vez de borrar). `WRITE_EXTERNAL_STORAGE` solo hasta Android 9 y `requestLegacyExternalStorage` para Android 10. |
+| Llave de prueba | Sigue en la caché de Actions, pero un trabajo semanal (desde `main`) la usa para que GitHub no la bote, y la CI avisa en el pre-release si la llave es nueva (ese APK no actualiza al instalado). La solución de fondo es la llave de release en los secretos, antes de Google Play. |
+| CI | El pre-release `prueba` se publica en un trabajo aparte, de a uno en todo el repo (`concurrency: prueba-release`). |
+
+Riesgo aceptado: el archivo está en una carpeta pública del celular, sin cifrar. Lo puede leer una app con
+permiso de archivos. Los PIN van con PBKDF2, pero un PIN de 4 dígitos se puede adivinar con el archivo en la
+mano. Cifrar el respaldo con una clave aparte queda para la nube (fase 3).
+
+
+## DT-015 — Atrás de Android, doble toque y scroll entre pantallas (2026-12-17)
+
+La revisión de QA (puntos 12 a 14) mostró que Atrás cerraba la app, incluso con el jugador en medio del
+PIN, que un doble toque anotaba o sentaba dos veces, y que cada pantalla abría con el scroll de la
+anterior.
+
+| Pieza | Decisión |
+|---|---|
+| Atrás | `@capacitor/app` escucha el botón (`src/native/android-back-button.ts`). Cada pantalla dice qué hace Atrás con `useBackHandler(nivel, acción)` (`src/back-button.ts`); gana el nivel más hondo a la vista: app < pestaña < mesa < movimiento < celular del jugador. Los niveles son explícitos porque React monta los hijos antes que los padres. Si nadie lo atiende, la app se **minimiza**, no se cierra. Con el celular en manos del jugador, Atrás no hace nada. |
+| Cambio de pantalla | `useScreenChange` (`src/screen-change.ts`): la pantalla nueva abre arriba y, por 350 ms, `Button` ignora los toques (el segundo toque de un doble toque caería en el botón nuevo). En las pruebas la espera es cero. |
+| Ocupado | `runBusy` (`src/ui.tsx`) deja el botón ocupado mientras corre la acción y siempre lo suelta, aunque falle. "Sentar a otro jugador" queda ocupado mientras sienta, para no sentar a dos. |
+| Campos de números | Una coma o un signo menos no se tragan: el campo deja el valor anterior y lo explica. |

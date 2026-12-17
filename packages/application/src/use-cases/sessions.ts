@@ -1,4 +1,4 @@
-import { domainError, err, isPlayerBlocked, ok, requireOpen } from '@poker/core';
+import { chipsInPlay, domainError, err, isPlayerBlocked, ok, requireOpen } from '@poker/core';
 import { appError } from '../errors';
 import type { Player, Purchase, Session, SessionPlayer } from '../model';
 import type { Dependencies } from '../ports';
@@ -297,6 +297,11 @@ export function recordPlayerLeft(
     if (isPlayerBlocked(input.playerId, transactions)) {
       return err(domainError('SESSION_HAS_PENDING_TRANSACTIONS', { playerId: input.playerId }));
     }
+    // Nadie se va con más fichas de las que hay en juego (docs/03, "Control en la mesa").
+    const seats = await tx.repos.sessionPlayers.listBySession(input.sessionId);
+    const departed = seats.flatMap((sp) => (sp.leftAt === null ? [] : [sp.finalChips ?? 0]));
+    const max = chipsInPlay(transactions, departed);
+    if (chips.value > max) return err(appError('CHIPS_EXCEED_IN_PLAY', { max }));
     const updated: SessionPlayer = { ...seated.value, leftAt: tx.now, finalChips: chips.value };
     await tx.repos.sessionPlayers.update(updated);
     await audit(
@@ -306,6 +311,40 @@ export function recordPlayerLeft(
       { type: 'session', id: input.sessionId },
       seated.value,
       updated,
+    );
+    return ok(updated);
+  });
+}
+
+/**
+ * Corrige una salida mal anotada: el jugador vuelve a la mesa y se anota otra vez (docs/03, "Control en
+ * la mesa"). Exige motivo y queda en la auditoría.
+ */
+export function undoPlayerLeft(
+  deps: Dependencies,
+  input: { readonly sessionId: string; readonly playerId: string; readonly reason: string },
+): Promise<AppResult<SessionPlayer>> {
+  return inTransaction(deps, async (tx) => {
+    const reason = input.reason.trim();
+    if (reason.length === 0) return err(domainError('REASON_REQUIRED'));
+    const session = await loadSession(tx, input.sessionId);
+    if (!session.ok) return session;
+    const open = requireOpen(session.value.status);
+    if (!open.ok) return open;
+    const seated = await loadSessionPlayer(tx, input.sessionId, input.playerId);
+    if (!seated.ok) return seated;
+    if (seated.value.leftAt === null) {
+      return err(appError('PLAYER_NOT_LEFT', { playerId: input.playerId }));
+    }
+    const updated: SessionPlayer = { ...seated.value, leftAt: null, finalChips: null };
+    await tx.repos.sessionPlayers.update(updated);
+    await audit(
+      tx,
+      BANKER,
+      'session.player_left_undo',
+      { type: 'session', id: input.sessionId },
+      seated.value,
+      { ...updated, reason },
     );
     return ok(updated);
   });
