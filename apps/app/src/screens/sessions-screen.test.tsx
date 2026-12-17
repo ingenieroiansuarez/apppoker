@@ -1,0 +1,294 @@
+import { createPlayer, getSessionView, listSessions, type Dependencies } from '@poker/application';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DepsProvider, PhotosProvider } from '../deps-context';
+import type { Photos } from '../photos';
+import { testDeps, testPhotos } from '../testing/test-deps';
+import { chipsFor } from './new-cash-game-screen';
+import { SessionsScreen } from './sessions-screen';
+
+afterEach(cleanup);
+
+const click = (name: string | RegExp): void => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+const clickSoon = async (name: string | RegExp): Promise<void> => {
+  fireEvent.click(await screen.findByRole('button', { name }));
+};
+function typePin(pin: string): void {
+  for (const digit of pin) click(digit);
+}
+
+async function setup(
+  names: readonly string[] = ['Ana', 'Beto'],
+  photos: Photos = testPhotos(),
+): Promise<Dependencies> {
+  const deps = await testDeps();
+  for (const [index, name] of names.entries()) {
+    const pin = String(index + 1).repeat(4);
+    const created = await createPlayer(deps, { name, phone: null, pin });
+    if (!created.ok) throw new Error('no se creó el jugador');
+  }
+  render(
+    <DepsProvider value={deps}>
+      <PhotosProvider value={photos}>
+        <SessionsScreen />
+      </PhotosProvider>
+    </DepsProvider>,
+  );
+  return deps;
+}
+
+/** Abre una mesa con los jugadores en el orden dado. */
+async function openTable(seats: readonly string[]): Promise<void> {
+  await clickSoon('Nueva mesa libre');
+  for (const name of seats) await clickSoon(new RegExp(`^\\d* ?${name}$`));
+  click('Abrir la mesa');
+  await screen.findByRole('button', { name: '← Mesas' });
+}
+
+/** De la mesa al botón de compra del jugador, y el método. */
+async function startPurchase(name: string, method: string): Promise<void> {
+  await clickSoon(new RegExp(`^\\d+${name}`));
+  await clickSoon(/^(Entrada|Recarga) de/);
+  await clickSoon(method);
+}
+
+describe('fichas', () => {
+  it('con ficha de $10, $100.000 son 10.000 fichas; si no da entero, null', () => {
+    expect(chipsFor(100_000, 10)).toBe(10_000);
+    expect(chipsFor(100_000, 3)).toBeNull();
+    expect(chipsFor(null, 10)).toBeNull();
+    expect(chipsFor(100_000, 0)).toBeNull();
+  });
+});
+
+describe('mesa nueva', () => {
+  it('sin mesas lo dice', async () => {
+    await setup();
+    expect(await screen.findByText('No hay mesas abiertas.')).toBeDefined();
+  });
+
+  it('propone $100.000 de cuota y de entrada (10.000 fichas) y numera los puestos al tocar', async () => {
+    await setup(['Ana', 'Beto', 'Caro']);
+    await clickSoon('Nueva mesa libre');
+    expect((await screen.findByLabelText<HTMLInputElement>('Cuota de la casa')).value).toBe(
+      '100.000',
+    );
+    expect(screen.getAllByText('Son 10.000 fichas.')).toHaveLength(2);
+    click(/Caro/);
+    click(/Ana/);
+    expect(screen.getByRole('button', { name: /Caro/ }).textContent).toBe('1Caro');
+    expect(screen.getByRole('button', { name: /Ana/ }).textContent).toBe('2Ana');
+    click(/Caro/);
+    expect(screen.getByRole('button', { name: /Ana/ }).textContent).toBe('1Ana');
+  });
+
+  it('pide jugadores y montos que den fichas enteras', async () => {
+    await setup();
+    await clickSoon('Nueva mesa libre');
+    await screen.findByLabelText('Entrada');
+    click('Abrir la mesa');
+    expect((await screen.findByRole('alert')).textContent).toBe('Escoge los jugadores de la mesa.');
+    fireEvent.change(screen.getByLabelText('Entrada'), { target: { value: '100.005' } });
+    expect(screen.getAllByText('No da fichas enteras.')).toHaveLength(1);
+    click('Abrir la mesa');
+    expect((await screen.findByRole('alert')).textContent).toContain('La entrada debe dar fichas');
+  });
+
+  it('sin recarga, la mesa no la ofrece', async () => {
+    const deps = await setup(['Ana']);
+    await clickSoon('Nueva mesa libre');
+    fireEvent.click(await screen.findByLabelText('Se permite recargar'));
+    expect(screen.queryByLabelText('Recarga')).toBeNull();
+    click(/Ana/);
+    click('Abrir la mesa');
+    await screen.findByRole('button', { name: '← Mesas' });
+    const [summary] = await listSessions(deps);
+    expect(summary?.session.rebuy).toBeNull();
+  });
+
+  it('cancelar vuelve a la lista', async () => {
+    await setup();
+    await clickSoon('Nueva mesa libre');
+    await clickSoon('Cancelar');
+    expect(await screen.findByRole('button', { name: 'Nueva mesa libre' })).toBeDefined();
+  });
+});
+
+describe('movimientos en la mesa', () => {
+  it('entrada completa: método, foto, PIN del jugador y autorización', async () => {
+    const deps = await setup();
+    await openTable(['Ana', 'Beto']);
+    expect(screen.getByText('$0', { selector: 'p' })).toBeDefined();
+
+    await startPurchase('Ana', 'Nequi');
+    expect(await screen.findByText('Ana: foto del comprobante')).toBeDefined();
+    click('Tomar foto');
+    expect(await screen.findByText('Pásale el celular a Ana')).toBeDefined();
+    expect(screen.getByText(/Entrada de \$100\.000 por Nequi \(10\.000 fichas\)/)).toBeDefined();
+    typePin('1111');
+    await clickSoon('La plata llegó: autorizar');
+    expect((await screen.findByText(/autorizada/)).textContent).toBe(
+      'Ana: entrada autorizada. Entrégale 10.000 fichas.',
+    );
+    expect(screen.getByText('$100.000', { selector: 'p' })).toBeDefined();
+
+    const [summary] = await listSessions(deps);
+    expect(summary?.pot).toBe(100_000);
+  });
+
+  it('el PIN malo no confirma y el jugador sigue bloqueado', async () => {
+    await setup();
+    await openTable(['Ana', 'Beto']);
+    await startPurchase('Beto', 'Efectivo');
+    await clickSoon('Tomar foto');
+    await screen.findByText('Pásale el celular a Beto');
+    typePin('1111');
+    expect((await screen.findByText(/PIN incorrecto/)).textContent).toContain('PIN incorrecto');
+    click('Seguir después');
+    expect(await screen.findByText(/Beto queda BLOQUEADO/)).toBeDefined();
+    const row = screen.getByRole('button', { name: /^\d+Beto/ });
+    expect(within(row).getByText('BLOQUEADO')).toBeDefined();
+  });
+
+  it('un movimiento a medias se retoma desde "Por resolver" y se puede rechazar con motivo', async () => {
+    const deps = await setup();
+    await openTable(['Ana', 'Beto']);
+    await startPurchase('Ana', 'Daviplata');
+    await clickSoon('Seguir después');
+    expect(await screen.findByRole('heading', { name: 'Por resolver (1)' })).toBeDefined();
+
+    click(/Falta la foto/);
+    await clickSoon('Rechazar');
+    click('Rechazar el movimiento');
+    expect((await screen.findByRole('alert')).textContent).toBe('Escribe el motivo.');
+    fireEvent.change(screen.getByLabelText('Motivo'), {
+      target: { value: 'La transferencia no llegó' },
+    });
+    click('Rechazar el movimiento');
+    expect(await screen.findByText('Se rechazó la entrada de Ana.')).toBeDefined();
+    expect(screen.queryByRole('heading', { name: /Por resolver/ })).toBeNull();
+    expect(screen.getByText(/Rechazada: La transferencia no llegó/)).toBeDefined();
+
+    // Rechazada no cuenta: Ana vuelve a poder hacer su entrada.
+    await clickSoon(/^\d+Ana/);
+    expect(await screen.findByRole('button', { name: 'Entrada de $100.000' })).toBeDefined();
+    const [summary] = await listSessions(deps);
+    expect(summary?.pot).toBe(0);
+  });
+
+  it('con la entrada hecha ofrece la recarga; anular con motivo la saca del pozo', async () => {
+    const deps = await setup();
+    await openTable(['Ana']);
+    await startPurchase('Ana', 'Efectivo');
+    await clickSoon('Tomar foto');
+    await screen.findByText('Pásale el celular a Ana');
+    typePin('1111');
+    await clickSoon('La plata llegó: autorizar');
+    await screen.findByText(/Entrégale/);
+
+    await clickSoon(/^\d+Ana/);
+    expect(await screen.findByRole('button', { name: 'Recarga de $100.000' })).toBeDefined();
+    click('← La mesa');
+
+    await clickSoon('Anular');
+    fireEvent.change(await screen.findByLabelText('Motivo'), {
+      target: { value: 'Se registró dos veces' },
+    });
+    click('Anular el movimiento');
+    expect(await screen.findByText('Movimiento anulado.')).toBeDefined();
+    const [summary] = await listSessions(deps);
+    expect(summary?.pot).toBe(0);
+    expect(screen.getByText(/Anulada: Se registró dos veces/)).toBeDefined();
+  });
+
+  it('cancelar la cámara no cambia nada; un error de la cámara se muestra', async () => {
+    await setup(['Ana'], testPhotos(['cancel', new Error('Sin permiso de cámara.')]));
+    await openTable(['Ana']);
+    await startPurchase('Ana', 'Nequi');
+    await clickSoon('Tomar foto');
+    expect(await screen.findByRole('button', { name: 'Tomar foto' })).toBeDefined();
+    await clickSoon('Elegir de la galería');
+    expect((await screen.findByText('Sin permiso de cámara.')).textContent).toBe(
+      'Sin permiso de cámara.',
+    );
+  });
+
+  it('el banquero ve la foto antes de autorizar', async () => {
+    await setup(['Ana']);
+    await openTable(['Ana']);
+    await startPurchase('Ana', 'Nequi');
+    await clickSoon('Tomar foto');
+    await screen.findByText('Pásale el celular a Ana');
+    typePin('1111');
+    const img = await screen.findByRole<HTMLImageElement>('img', { name: 'Comprobante' });
+    expect(img.src.startsWith('data:image/jpeg;base64,')).toBe(true);
+  });
+});
+
+describe('llegadas y salidas', () => {
+  it('un jugador que llega tarde se sienta al final', async () => {
+    const deps = await setup(['Ana', 'Beto']);
+    await openTable(['Ana']);
+    await clickSoon('Sentar a otro jugador');
+    await clickSoon('Beto');
+    expect(await screen.findByRole('button', { name: /^Entrada de/ })).toBeDefined();
+    const [summary] = await listSessions(deps);
+    const view = await getSessionView(deps, summary?.session.id ?? '');
+    expect(view.ok && view.value.players.map((p) => [p.player.name, p.seat.seat])).toEqual([
+      ['Ana', 1],
+      ['Beto', 2],
+    ]);
+  });
+
+  it('si ya están todos, lo dice', async () => {
+    await setup(['Ana']);
+    await openTable(['Ana']);
+    await clickSoon('Sentar a otro jugador');
+    expect(await screen.findByText(/Todos los jugadores activos ya están/)).toBeDefined();
+  });
+
+  it('se va con sus fichas y se le paga al cierre; ya no puede comprar', async () => {
+    await setup(['Ana', 'Beto']);
+    await openTable(['Ana', 'Beto']);
+    await clickSoon(/^\d+Beto/);
+    await clickSoon('Se va de la mesa');
+    click('Anotar las fichas');
+    expect((await screen.findByRole('alert')).textContent).toContain('Cuenta sus fichas');
+    fireEvent.change(screen.getByLabelText('Fichas con las que se va'), {
+      target: { value: '0' },
+    });
+    click('Anotar las fichas');
+    expect(
+      await screen.findByText('Beto se fue con 0 fichas. Se le paga al cierre.'),
+    ).toBeDefined();
+    await clickSoon(/^\d+Beto/);
+    expect(await screen.findByText(/Se fue con 0 fichas/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: /^Entrada de/ })).toBeNull();
+  });
+
+  it('no se puede ir con un movimiento sin resolver', async () => {
+    await setup(['Ana']);
+    await openTable(['Ana']);
+    await startPurchase('Ana', 'Nequi');
+    await clickSoon('Seguir después');
+    await clickSoon(/^\d+Ana/);
+    expect(await screen.findByText(/BLOQUEADO: tiene un movimiento sin resolver/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Se va de la mesa' })).toBeNull();
+    click('Resolver su entrada');
+    expect(await screen.findByText('Ana: foto del comprobante')).toBeDefined();
+  });
+});
+
+describe('lista de mesas', () => {
+  it('la mesa abierta aparece en "Esta noche" y se vuelve a abrir', async () => {
+    await setup(['Ana']);
+    await openTable(['Ana']);
+    click('← Mesas');
+    const row = await screen.findByRole('button', { name: /Mesa libre/ });
+    expect(within(row).getByText(/1 jugadores/)).toBeDefined();
+    fireEvent.click(row);
+    expect(await screen.findByRole('button', { name: '← Mesas' })).toBeDefined();
+  });
+});

@@ -8,6 +8,7 @@ import { App } from './App';
 import type { DeviceServices } from './device';
 import { runSelfTest } from './self-test';
 import { createDependencies } from './services';
+import { createWebPhotos, type Photos } from './photos';
 import './index.css';
 
 /**
@@ -15,12 +16,20 @@ import './index.css';
  */
 async function start(): Promise<{
   deps: Dependencies;
+  photos: Photos;
   selfTest: () => ReturnType<typeof runSelfTest>;
   device: DeviceServices | undefined;
 }> {
   if (Capacitor.isNativePlatform()) {
-    const [{ openMainDatabase, openScratchDatabase, discardScratchDatabases }, { androidDevice }] =
-      await Promise.all([import('./native/native-databases'), import('./native/android-device')]);
+    const [
+      { openMainDatabase, openScratchDatabase, discardScratchDatabases },
+      { androidDevice },
+      { androidPhotos },
+    ] = await Promise.all([
+      import('./native/native-databases'),
+      import('./native/android-device'),
+      import('./native/android-photos'),
+    ]);
     const deps = await createDependencies(await openMainDatabase());
     const selfTest = async () => {
       try {
@@ -29,21 +38,26 @@ async function start(): Promise<{
         await discardScratchDatabases();
       }
     };
-    return { deps, selfTest, device: androidDevice };
+    return { deps, photos: androidPhotos, selfTest, device: androidDevice };
   }
   // En la web la base vive en memoria: sirve para desarrollar y para las pruebas E2E.
   const openDriver = () => SqlJsDriver.open({ locateFile: () => wasmUrl });
   const deps = await createDependencies(await openDriver());
-  return { deps, selfTest: () => runSelfTest(openDriver), device: undefined };
+  return {
+    deps,
+    photos: createWebPhotos(),
+    selfTest: () => runSelfTest(openDriver),
+    device: undefined,
+  };
 }
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('Falta el elemento #root en index.html');
 
-void start().then(({ deps, selfTest, device }) => {
+void start().then(({ deps, photos, selfTest, device }) => {
   createRoot(root).render(
     <StrictMode>
-      <App deps={deps} runSelfTest={selfTest} device={device} />
+      <App deps={deps} photos={photos} runSelfTest={selfTest} device={device} />
     </StrictMode>,
   );
 });
