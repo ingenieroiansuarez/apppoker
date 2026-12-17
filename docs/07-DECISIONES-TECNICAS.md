@@ -129,3 +129,15 @@ umbral numérico (DT-008); se mantiene `exactOptionalPropertyTypes`.
 | Alarmas | Canal `alarmas_torneo_v1`, creado en `MainActivity.java` (no desde JS): importancia alta, **volumen de alarma** (`USAGE_ALARM`), sonido propio `res/raw/alarma_torneo.wav` de ~6 s (se genera con `resources/alarma-torneo.py`), vibración y visible con la pantalla bloqueada. Motivo: en la prueba real el canal del plugin sonaba con el volumen de notificaciones y un sonido corto, muy bajito para la mesa. Si el sonido cambia, el id sube de versión (Android no deja cambiar el sonido de un canal ya creado). `USE_EXACT_ALARM` y `allowWhileIdle`. **Para H4:** que la alarma repita hasta apagarla (pantalla completa o `FLAG_INSISTENT`) y, en Doze profundo, `allowWhileIdle` suena como máximo una vez cada ~9 min: evaluar `setAlarmClock` o un servicio en primer plano. |
 | Respaldo de Android | `allowBackup="false"`: la base no se copia sola a la nube de Google. El respaldo propio llega en H2. |
 | Minificación | Apagada en H1, para no arriesgar la reflexión de los plugins. |
+
+## DT-012 — Los gastos no van en la app (2026-12-17)
+
+El dueño decidió que los gastos de comida y trago se manejan por fuera (`06` #13). Ya estaban programados
+en H0 hasta el fondo: reglas de `03`, liquidación, cuadre por cuenta, tablas `expenses` y
+`expense_shares`, y el campo `expenses` de la huella v1, que está congelada (DT-006).
+
+Decisión: **se quitan de la app, no del motor.** No hay pantalla ni caso de uso expuesto para registrar
+gastos, y la liquidación siempre recibe la lista vacía. Con la lista vacía, `neto = premio` y la huella
+lleva `"expenses": []`, así que el formato v1 no cambia. Es reversible: activarlos es solo construir la
+pantalla. Quitarlos del todo obligaría a cambiar la huella congelada y las reglas probadas, sin beneficio
+para el usuario.

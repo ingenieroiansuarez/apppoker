@@ -71,7 +71,7 @@ pasa, la foto se guarda, y las tres notificaciones suenan **con la pantalla apag
 - [ ] Crear mesa libre: valores, jugadores de la noche (orden de asiento).
 - [ ] Registrar entrada/recarga: jugador, medio, foto (cámara o galería, comprimida).
 - [ ] El jugador confirma con su PIN. Autorizar, rechazar y anular con motivo. **BLOQUEADO** visible.
-- [ ] Gastos con quiénes lo comparten.
+- ~~Gastos con quiénes lo comparten.~~ No van en la app: decisión del dueño (`06` #13, DT-012).
 - [ ] Salida anticipada (fichas al salir; se le paga al cierre).
 - [ ] Cierre: fichas finales, vista previa, liquidación, pagos, cuadre por cuenta, finalizar, huella.
 - [ ] Resumen por WhatsApp (con la huella) y respaldo automático al finalizar; exportar e importar.
