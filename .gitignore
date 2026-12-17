@@ -1,0 +1,32 @@
+# Dependencias
+node_modules/
+.pnpm-store/
+
+# Builds
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Android / Capacitor
+apps/app/android/app/build/
+apps/app/android/.gradle/
+apps/app/android/local.properties
+*.keystore
+*.jks
+
+# Entorno y secretos: nunca en el repo
+.env
+.env.*
+!.env.example
+
+# Playwright
+playwright-report/
+test-results/
+
+# Editor / SO
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

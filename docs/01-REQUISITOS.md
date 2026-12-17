@@ -1,0 +1,81 @@
+# 01 — Requisitos de la app de cuentas de póker
+
+## Problema
+
+Un grupo de amigos juega póker en casa. La plata entra en efectivo y por transferencias (Nequi, Daviplata, banco). En medio de la noche alguien pide una recarga, no la paga o nadie la anota, y al final las cuentas no cuadran. La app debe hacer que **ningún movimiento de plata quede sin registrar, sin comprobante o sin autorizar**.
+
+## Usuarios
+
+| Rol | Qué hace | Cómo entra |
+|---|---|---|
+| Banquero | Crea la mesa, registra y autoriza movimientos, cierra y paga | APK de Android (usuario y contraseña) |
+| Jugador | Confirma sus compras y recargas, sube su comprobante, ve sus cuentas | Link personal o QR en el navegador (Android o iPhone), sin instalar nada |
+| Casa | Pone el sitio para jugar y cobra una cuota fija | No usa la app; aparece como un pago al cierre |
+
+La casa y el banquero pueden ser la misma persona o personas distintas.
+
+## Tipos de mesa
+
+1. **Mesa libre (cash game):** fichas = plata; cada quien entra, recarga y sale cuando quiere.
+2. **Torneo sin recompras:** entrada fija, premios por puesto.
+3. **Torneo con recompras:** entrada fija + recompras.
+4. **Torneo con recompras y add-on:** entrada fija + recompras + add-on.
+
+Por mesa se configura: valor y fichas de la entrada, de la recompra y del add-on; número de jugadores y sus nombres (tomados del grupo fijo); en torneos, cuántos puestos pagan y el % de cada uno (debe sumar 100 %).
+
+## Temporizador de ciegas
+
+- Se define la **estructura de niveles** de la partida: ciega pequeña, ciega grande, ante (opcional) y duración de cada nivel en minutos. Se pueden intercalar **descansos**.
+- Plantillas guardadas: el grupo guarda sus estructuras favoritas (por ejemplo, "Torneo rápido 15 min") y las reutiliza. También se puede usar la misma duración para todos los niveles y que la app proponga las ciegas.
+- Pantalla de reloj grande: nivel actual, ciegas actuales, siguientes ciegas, tiempo restante.
+- **Alarma sonora** al subir las ciegas, con un aviso previo opcional (por ejemplo, 1 minuto antes). Debe sonar aunque la pantalla del celular esté apagada o la app en segundo plano.
+- Controles del banquero: iniciar, pausar, reanudar, saltar al nivel siguiente o volver al anterior, ajustar el tiempo.
+- Los jugadores ven el reloj en vivo desde su link.
+- Pensado sobre todo para torneos; opcional en mesa libre.
+- El reloj corre con la hora del servidor (inicio del nivel + tiempo pausado), no con un contador local, para que todos vean lo mismo y no se desfase si el celular se bloquea.
+
+## Cuota de la casa
+
+- Suma **fija por noche**, por defecto **$100.000 COP**, editable en cada partida.
+- Sale del pozo **antes** de repartir premios o pagar fichas.
+- Al cierre aparece como un pago aparte a la casa.
+
+## Movimientos de plata (compra, recarga, add-on)
+
+- Medios de pago: **efectivo, Nequi, Daviplata, banco**. La banca tiene **una cuenta por medio** (se configura el número de cada una y se le muestra al jugador para que sepa a dónde transferir).
+- Cada movimiento **exige foto**: pantallazo de la transferencia o foto del efectivo entregado. Se toma con la cámara o se sube de la galería.
+- El movimiento lo puede iniciar el banquero (desde el APK) o el jugador (desde su link, con "Pedir recarga").
+- **El jugador confirma** el movimiento desde su link/QR.
+- **El banquero revisa que la plata llegó y oprime "Autorizar".** No se puede autorizar sin foto ni sin la confirmación del jugador.
+- **Regla de bloqueo:** mientras un jugador tenga un movimiento sin autorizar, aparece **BLOQUEADO** y no puede seguir jugando.
+- **No se fía.** Toda recarga se paga en el momento.
+- El banquero puede **rechazar** un movimiento con un motivo (queda registrado, no se borra).
+
+## Gastos de la noche
+
+- Trago, comida, etc. se registran aparte: descripción, monto, quién lo pagó (un jugador o la banca), medio, foto opcional.
+- Se **dividen por partes iguales** entre los jugadores de la mesa. Al que puso plata de su bolsillo, la banca se la devuelve al cierre.
+
+## Cierre y liquidación (banca central)
+
+- Mesa libre: el banquero ingresa las **fichas finales** de cada jugador. Torneo: ingresa los **puestos** que pagan.
+- La app calcula, para cada jugador, cuánto le paga la banca (o cuánto debe pagar él), y el pago a la casa. Reglas exactas en `03-REGLAS-DE-LIQUIDACION.md`.
+- **Cuadre por cuenta:** la app muestra cuánto debe quedar en cada cuenta (Nequi, Daviplata, banco) y en efectivo.
+- El banquero marca cada pago como hecho, con su medio y foto opcional de la transferencia.
+- Al **finalizar**, la partida queda cerrada (no se puede editar) y se calcula su **huella SHA-256** (base de la fase 2).
+
+## Historial entre noches
+
+- **Grupo fijo de amigos** guardado: no hay que escribir los nombres cada vez.
+- **Ranking y estadísticas** por mes, por año y total: ganancia/pérdida, noches jugadas, torneos ganados.
+- **Deudas entre noches:** solo cuando la banca le queda debiendo a un ganador (no tenía la plata esa noche). La deuda aparece en la siguiente partida hasta que se marca pagada. Si un jugador quedó debiendo a la banca por su parte de gastos y no pagó, también queda como deuda.
+
+## Requisitos no funcionales
+
+- Interfaz en **español (Colombia)**, montos en pesos colombianos con separador de miles (`$1.250.000`).
+- Diseñada para celular, botones grandes: se usa de noche, en la mesa y con tragos encima. Registrar una recarga debe tomar pocos toques.
+- Siempre hay internet donde juegan: la app puede depender del servidor.
+- Actualización en vivo: cuando un jugador confirma, el banquero lo ve sin recargar.
+- Montos en **pesos enteros** en todo el sistema.
+- **Nada se borra**: se rechaza o anula con motivo y queda en el historial.
+- Fase 2: blockchain (ver `05-BLOCKCHAIN-FASE-2.md`). La fase 1 no la incluye, pero deja la huella calculada.
