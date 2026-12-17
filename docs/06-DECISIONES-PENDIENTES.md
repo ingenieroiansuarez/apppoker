@@ -2,7 +2,7 @@
 
 Preguntas que el dueño del proyecto debe responder. Claude las pregunta cuando el hito correspondiente las necesite, no antes.
 
-Decisiones ya tomadas: #2 (repo `ingenieroiansuarez/poker`), modelo solo APK (v2). Las decisiones técnicas están en `07`.
+Decisiones ya tomadas: #2 (repo `ingenieroiansuarez/apppoker`, público para que GitHub Actions no tenga límite de minutos), modelo solo APK (v2). Las decisiones técnicas están en `07`.
 
 | # | Pregunta | Hito | Propuesta por defecto |
 |---|---|---|---|
