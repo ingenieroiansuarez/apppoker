@@ -18,5 +18,7 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12 y siguientes: el ícono sobre el negro de la marca mientras arranca. -->
+        <item name="windowSplashScreenBackground">#0A0A0B</item>
     </style>
 </resources>

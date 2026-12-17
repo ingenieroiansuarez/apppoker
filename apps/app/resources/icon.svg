@@ -1,22 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Ícono de Cuentas Póker: una ficha sobre paño verde. -->
-  <rect width="1024" height="1024" fill="#065f46"/>
-  <g transform="translate(512 512)">
-    <circle r="300" fill="#fafaf9"/>
-    <g fill="#b91c1c">
-      <rect x="-45" y="-300" width="90" height="95" rx="10"/>
-      <rect x="-45" y="205" width="90" height="95" rx="10"/>
-      <rect x="-300" y="-45" width="95" height="90" rx="10"/>
-      <rect x="205" y="-45" width="95" height="90" rx="10"/>
-      <g transform="rotate(45)">
-        <rect x="-45" y="-300" width="90" height="95" rx="10"/>
-        <rect x="-45" y="205" width="90" height="95" rx="10"/>
-        <rect x="-300" y="-45" width="95" height="90" rx="10"/>
-        <rect x="205" y="-45" width="95" height="90" rx="10"/>
-      </g>
+  <!-- Ícono de Cuentas Póker: la ficha roja de la marca sobre el paño, en negro. -->
+  <rect width="1024" height="1024" fill="#0a0a0b"/><defs><radialGradient id="felt" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#17a85c"/><stop offset="55%" stop-color="#0f6b3b"/><stop offset="100%" stop-color="#063a20"/></radialGradient></defs><ellipse cx="512" cy="512" rx="420" ry="420" fill="url(#felt)"/>
+  <g transform="translate(512 512) scale(3.1)">
+    <defs>
+      <radialGradient id="face" cx="35%" cy="30%" r="80%">
+        <stop offset="0%" stop-color="#ff4d5b"/>
+        <stop offset="55%" stop-color="#e01e2f"/>
+        <stop offset="100%" stop-color="#8c0d19"/>
+      </radialGradient>
+    </defs>
+    <circle r="98" fill="url(#face)"/>
+    <g fill="#f3ebdd">
+      <rect x="-11" y="-98" width="22" height="26" rx="4"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(45)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(90)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(135)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(180)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(225)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(270)"/>
+      <rect x="-11" y="-98" width="22" height="26" rx="4" transform="rotate(315)"/>
     </g>
-    <circle r="190" fill="#b91c1c"/>
-    <circle r="160" fill="none" stroke="#fafaf9" stroke-width="10" stroke-dasharray="30 22"/>
-    <text y="62" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="180" fill="#fafaf9">$</text>
+    <circle r="64" fill="#b81322"/>
+    <circle r="56" fill="none" stroke="#f3ebdd" stroke-width="3" stroke-dasharray="9 7"/>
+    <text y="25" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="70" fill="#f3ebdd">$</text>
   </g>
 </svg>

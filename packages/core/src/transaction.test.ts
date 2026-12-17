@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { pending } from './testing/builders';
+import { authorized, pending } from './testing/builders';
 import {
   attachPhoto,
   authorizeTransaction,
+  chipsInPlay,
+  authorizeWithoutProof,
   confirmTransaction,
   countsTowardPot,
   createTransaction,
@@ -144,6 +146,31 @@ describe('flujo de estados (docs/02)', () => {
   });
 });
 
+describe('mesa sencilla (docs/03, "Mesa sencilla")', () => {
+  it('el banquero autoriza sin foto y sin la confirmación del jugador', () => {
+    const done = unwrap(authorizeWithoutProof(pending('p1', 100_000), 5));
+    expect(transactionStatus(done)).toBe('authorized');
+    expect(done).toMatchObject({ authorizedAt: 5, photoSha256: null, confirmedAt: null });
+    expect(countsTowardPot(done)).toBe(true);
+    expect(isPlayerBlocked('p1', [done])).toBe(false);
+  });
+
+  it('no autoriza lo que ya está resuelto', () => {
+    const done = unwrap(authorizeWithoutProof(pending('p1', 1), 5));
+    expect(authorizeWithoutProof(done, 6)).toMatchObject({
+      ok: false,
+      error: { code: 'TRANSACTION_NOT_PENDING' },
+    });
+  });
+
+  it('lo autorizado así se anula igual, con motivo', () => {
+    const done = unwrap(authorizeWithoutProof(pending('p1', 1), 5));
+    expect(transactionStatus(unwrap(voidTransaction(done, 6, 'Se anotó dos veces')))).toBe(
+      'voided',
+    );
+  });
+});
+
 describe('isPlayerBlocked (regla de bloqueo)', () => {
   it('bloquea con un movimiento pendiente o listo, y solo a ese jugador', () => {
     expect(isPlayerBlocked('p1', [pending('p1', 1)])).toBe(true);
@@ -155,5 +182,24 @@ describe('isPlayerBlocked (regla de bloqueo)', () => {
     const done = unwrap(authorizeTransaction(ready(), 20));
     const rejected = unwrap(rejectTransaction(ready(), 20, 'x'));
     expect(isPlayerBlocked('p1', [done, rejected])).toBe(false);
+  });
+});
+
+describe('chipsInPlay (docs/03, "Control en la mesa")', () => {
+  it('suma las fichas de lo autorizado y resta las de quienes ya se fueron', () => {
+    const txs = [
+      authorized('p1', 100_000, 'cash', 'buy_in', 10_000),
+      authorized('p2', 100_000, 'cash', 'buy_in', 10_000),
+      authorized('p2', 50_000, 'cash', 'rebuy', 5_000),
+    ];
+    expect(chipsInPlay(txs, [])).toBe(25_000);
+    expect(chipsInPlay(txs, [12_000, 3_000])).toBe(10_000);
+  });
+
+  it('no cuenta lo pendiente, rechazado ni anulado', () => {
+    const voided = unwrap(
+      voidTransaction(authorized('p1', 1, 'cash', 'buy_in', 7_000), 9, 'Error'),
+    );
+    expect(chipsInPlay([pending('p1', 1), voided], [])).toBe(0);
   });
 });

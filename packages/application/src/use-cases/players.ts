@@ -3,6 +3,7 @@ import { appError } from '../errors';
 import type { Player } from '../model';
 import { isValidPinFormat } from '../pin';
 import type { Dependencies } from '../ports';
+import { checkBankerPin } from './settings';
 import {
   audit,
   BANKER,
@@ -26,8 +27,11 @@ const cleanPhone = (phone: string | null): string | null => {
   return trimmed.length === 0 ? null : trimmed;
 };
 
+/** Los jugadores del grupo. Los números de una mesa sencilla no aparecen: son solo de esa noche. */
 export function listPlayers(deps: Dependencies): Promise<Player[]> {
-  return deps.uow.run((repos) => repos.players.list());
+  return deps.uow.run(async (repos) =>
+    (await repos.players.list()).filter((player) => player.sessionId === null),
+  );
 }
 
 export interface CreatePlayerInput {
@@ -54,6 +58,7 @@ export function createPlayer(
       pin: await deps.pins.hash(input.pin),
       failedAttempts: 0,
       lockedUntil: null,
+      sessionId: null,
     };
     await tx.repos.players.insert(player);
     await audit(
@@ -121,12 +126,15 @@ export function setPlayerActive(
 /** El banquero reinicia el PIN de un jugador (queda en auditoría y en el resumen de la noche). */
 export function resetPlayerPin(
   deps: Dependencies,
-  input: { readonly playerId: string; readonly newPin: string },
+  input: { readonly playerId: string; readonly newPin: string; readonly bankerPin: string },
 ): Promise<AppResult<void>> {
   return inTransaction(deps, async (tx) => {
     const loaded = await loadPlayer(tx, input.playerId);
     if (!loaded.ok) return loaded;
     if (!isValidPinFormat(input.newPin)) return err(appError('PIN_FORMAT'));
+    // Solo el banquero reinicia un PIN (docs/01): así nadie cambia el PIN de otro para confirmar por él.
+    const banker = await checkBankerPin(tx, input.bankerPin);
+    if (!banker.ok) return banker;
     const pin = await deps.pins.hash(input.newPin);
     await tx.repos.players.update({ ...loaded.value, pin, failedAttempts: 0, lockedUntil: null });
     await audit(tx, BANKER, 'player.pin_reset', { type: 'player', id: input.playerId }, null, null);

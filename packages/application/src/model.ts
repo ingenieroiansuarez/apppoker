@@ -1,4 +1,6 @@
 import type {
+  BlindLevel,
+  ClockStatus,
   ExpensePayer,
   PaymentMethod,
   PayoutRecipient,
@@ -55,6 +57,11 @@ export interface Player extends PinLock {
   readonly phone: string | null;
   readonly active: boolean;
   readonly createdAt: number;
+  /**
+   * Jugador por número de una mesa sencilla: existe solo en esa partida y no entra a la lista del
+   * grupo ni al ranking (docs/03, "Mesa sencilla"). null para los jugadores del grupo.
+   */
+  readonly sessionId: string | null;
 }
 
 export type SessionType =
@@ -80,6 +87,8 @@ export interface Session {
   readonly settlingAt: number | null;
   readonly closedAt: number | null;
   readonly ledgerHash: string | null;
+  /** Mesa sencilla: jugadores por número y movimientos sin foto ni PIN (docs/03). */
+  readonly simple: boolean;
 }
 
 export interface SessionPlayer {
@@ -153,4 +162,20 @@ export interface AuditEntry {
   readonly entityId: string;
   readonly before: unknown;
   readonly after: unknown;
+}
+
+/**
+ * Reloj de ciegas de una partida (docs/03, "Reglas formales del reloj"). Se guarda el ancla, no el
+ * nivel actual: el nivel se deriva con `viewClock` de `core`.
+ */
+export interface SessionClock {
+  readonly sessionId: string;
+  readonly levels: readonly BlindLevel[];
+  readonly status: ClockStatus;
+  readonly anchorLevel: number;
+  readonly anchorStartedAt: number;
+  readonly pausedAt: number | null;
+  /** Aviso previo antes de cada cambio de nivel; 0 = sin aviso. */
+  readonly warningSeconds: number;
+  readonly updatedAt: number;
 }

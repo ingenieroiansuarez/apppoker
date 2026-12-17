@@ -8,6 +8,7 @@ import {
   type PinHash,
   type Player,
   type Session,
+  type SessionClock,
   type SessionPlayer,
   type SessionTransaction,
   type Settings,
@@ -44,6 +45,7 @@ interface State {
   payouts: Map<string, Payout>;
   debts: Map<string, Debt>;
   debtPayments: DebtPayment[];
+  clocks: Map<string, SessionClock>;
   audit: AuditEntry[];
 }
 
@@ -57,6 +59,7 @@ const emptyState = (): State => ({
   payouts: new Map(),
   debts: new Map(),
   debtPayments: [],
+  clocks: new Map(),
   audit: [],
 });
 
@@ -128,6 +131,14 @@ function repositoriesFor(state: State): Repositories {
     transactions: {
       ...keyed(state.transactions),
       listBySession: (sessionId) => bySession(state.transactions.values(), sessionId),
+      listByPlayer: (playerId) =>
+        Promise.resolve(
+          copy([...state.transactions.values()].filter((t) => t.playerId === playerId)),
+        ),
+      listByPhoto: (photo) =>
+        Promise.resolve(
+          copy([...state.transactions.values()].filter((t) => t.photoSha256 === photo)),
+        ),
     },
     expenses: {
       listBySession: (sessionId) => bySession(state.expenses, sessionId),
@@ -155,6 +166,13 @@ function repositoriesFor(state: State): Repositories {
       listBySession: (sessionId) => bySession(state.debtPayments, sessionId),
       insert: (payment) => {
         state.debtPayments.push(copy(payment));
+        return Promise.resolve();
+      },
+    },
+    clocks: {
+      get: (sessionId) => Promise.resolve(copy(state.clocks.get(sessionId) ?? null)),
+      save: (clock) => {
+        state.clocks.set(clock.sessionId, copy(clock));
         return Promise.resolve();
       },
     },

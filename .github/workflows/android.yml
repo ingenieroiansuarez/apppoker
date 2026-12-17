@@ -1,14 +1,21 @@
 name: APK Android
 
 # Compila el APK firmado y lo deja como artefacto de la corrida (se descarga
-# desde la pestaña Actions). NO publica un Release: eso siempre se le pregunta
-# al dueño antes (CLAUDE.md).
+# desde la pestaña Actions). El APK DE PRUEBA además se publica en el pre-release
+# "prueba", que se reemplaza en cada compilación (aprobado por el dueño el
+# 2026-12-17), para bajarlo directo desde el celular sin el zip. Un Release de
+# verdad (el APK de release) siempre se le pregunta al dueño antes (CLAUDE.md).
 
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+  # Cada lunes: usa la llave de desarrollo para que la caché no la bote (GitHub borra lo que no se
+  # usa en 7 días, y con una llave nueva el APK de prueba ya no actualiza al instalado). Solo corre
+  # desde main.
+  schedule:
+    - cron: '17 9 * * 1'
 
 permissions:
   contents: read
@@ -18,13 +25,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  keep-test-key:
+    name: Mantener viva la llave de prueba
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Recuperar la llave de desarrollo
+        id: key
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+      - name: Avisar si ya no está
+        if: steps.key.outputs.cache-hit != 'true'
+        run: echo "::error::La llave de prueba ya no está en la caché. El próximo APK de prueba no actualizará al instalado; hay que hacer un respaldo antes de reinstalar."
+
   apk:
+    if: github.event_name != 'schedule'
     name: Compilar y firmar el APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      APP_VERSION_CODE: ${{ github.run_number }}
       APP_VERSION_NAME: 0.1.${{ github.run_number }}
+    outputs:
+      prueba: ${{ steps.prueba.outputs.name }}
+      new-key: ${{ steps.debug-key.outputs.cache-hit != 'true' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -42,6 +68,12 @@ jobs:
           cache: gradle
 
       - run: pnpm install --frozen-lockfile
+
+      # versionCode: minutos desde 2026-01-01 UTC. Siempre crece (Google Play lo exige) y no depende
+      # del número de corrida. Es mayor que los números de corrida que se usaron antes, así que el
+      # APK nuevo sí actualiza al instalado.
+      - name: Número de versión
+        run: echo "APP_VERSION_CODE=$(( ($(date -u +%s) - 1767225600) / 60 ))" >> "$GITHUB_ENV"
 
       - name: Compilar la web y copiarla al proyecto Android
         run: |
@@ -68,7 +100,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease
+        # El AAB es lo que pide Google Play; el APK es para instalarlo a mano.
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
 
       - name: Verificar la firma
         if: env.ANDROID_KEYSTORE_PATH != ''
@@ -78,28 +111,54 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
           mkdir -p out
           cp "$APK" "out/cuentas-poker-$APP_VERSION_NAME.apk"
+          cp apps/app/android/app/build/outputs/bundle/release/app-release.aab "out/cuentas-poker-$APP_VERSION_NAME.aab"
 
       # Sin llave de release: APK de prueba firmado con la llave de desarrollo de Android.
       # Esa llave no protege nada (es la de depuración), pero se guarda en la caché de
       # Actions, nunca en el repo, para que cada APK de prueba actualice al anterior.
       # Para pasar al APK de release hay que desinstalar el de prueba (firmas distintas).
       - name: Recuperar la llave de desarrollo
+        id: debug-key
         if: env.ANDROID_KEYSTORE_PATH == ''
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: android-debug-keystore-v1
 
+      - name: Avisar si la llave de prueba es nueva
+        if: env.ANDROID_KEYSTORE_PATH == '' && steps.debug-key.outputs.cache-hit != 'true'
+        run: echo "::warning::Llave de prueba NUEVA. Este APK no actualiza al que está instalado; antes de reinstalar hay que guardar un respaldo (Ajustes, Respaldo)."
+
+      # Es un release firmado con la llave de desarrollo: no es "debuggable" (QA, punto 31).
       - name: Compilar el APK de prueba
         if: env.ANDROID_KEYSTORE_PATH == ''
         working-directory: apps/app/android
         run: |
-          ./gradlew --no-daemon assembleDebug
-          APK=app/build/outputs/apk/debug/app-debug.apk
+          ./gradlew --no-daemon assembleRelease
+          APK=app/build/outputs/apk/release/app-release.apk
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp "$APK" "$GITHUB_WORKSPACE/out/cuentas-poker-PRUEBA-$APP_VERSION_NAME.apk"
+
+      # Lo que pidió la revisión para Google Play (QA, puntos 30 y 31).
+      - name: Verificar que el APK no es depurable ni lleva sourcemaps ni wasm
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for APK in out/*.apk; do
+            if "$BUILD_TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q 'debuggable.*=true'; then
+              echo "::error::$APK es depurable."; exit 1
+            fi
+            if unzip -l "$APK" | grep -E '\.(map|wasm)$'; then
+              echo "::error::$APK lleva sourcemaps o wasm."; exit 1
+            fi
+            ls -l "$APK"
+          done
+
+      - name: Nombre del APK de prueba
+        id: prueba
+        if: env.ANDROID_KEYSTORE_PATH == ''
+        run: echo "name=cuentas-poker-PRUEBA-$APP_VERSION_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Subir el APK de prueba
         if: env.ANDROID_KEYSTORE_PATH == ''
@@ -119,6 +178,62 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: cuentas-poker-${{ env.APP_VERSION_NAME }}
-          path: out/*.apk
+          path: |
+            out/*.apk
+            out/*.aab
           if-no-files-found: error
           retention-days: 30
+
+  # El pre-release "prueba" en su propio trabajo, de a uno en todo el repo: dos ramas que terminan al
+  # tiempo no se pisan al borrar y crear el pre-release.
+  publish:
+    name: Publicar el APK de prueba
+    needs: apk
+    if: >-
+      needs.apk.outputs.prueba != '' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Solo para reemplazar el pre-release "prueba" (nunca un Release de verdad).
+      contents: write
+    concurrency:
+      group: prueba-release
+      cancel-in-progress: false
+    env:
+      APP_VERSION_NAME: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.apk.outputs.prueba }}
+          path: out
+      # El pre-release "prueba": siempre el último APK de prueba, en un link fijo.
+      # No corre en PR que vengan de un fork (no tienen permiso de escribir).
+      - name: Publicar el APK de prueba en el pre-release "prueba"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          NEW_KEY: ${{ needs.apk.outputs.new-key }}
+        run: |
+          gh release delete prueba --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          cp out/*.apk out/cuentas-poker-prueba.apk
+          {
+            echo "APK DE PRUEBA $APP_VERSION_NAME, de la rama \`$BRANCH\` (commit ${COMMIT::7})."
+            echo
+            if [ "$NEW_KEY" = "true" ]; then
+              echo "**OJO: este APK está firmado con una llave NUEVA y no actualiza al instalado.**"
+              echo "Antes de desinstalar, guarda un respaldo en Ajustes y restáuralo después."
+              echo
+            fi
+            echo "Se reemplaza solo en cada compilación. Está firmado con la llave de desarrollo:"
+            echo "no es para Google Play. Para instalarlo, ábrelo desde el celular y permite"
+            echo "instalar apps de esta fuente."
+          } > "$RUNNER_TEMP/notas.md"
+          gh release create prueba out/cuentas-poker-prueba.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$COMMIT" \
+            --prerelease --latest=false \
+            --title "APK de prueba (el más reciente)" \
+            --notes-file "$RUNNER_TEMP/notas.md"

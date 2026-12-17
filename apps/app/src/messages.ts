@@ -48,6 +48,13 @@ const MESSAGES: Record<AppError['code'], string> = {
   PLAYER_NOT_IN_SESSION: 'Ese jugador no está en la mesa.',
   PLAYER_ALREADY_IN_SESSION: 'Ese jugador ya está en la mesa.',
   PLAYER_LEFT_SESSION: 'Ese jugador ya se fue de la mesa.',
+  PLAYER_NOT_LEFT: 'Ese jugador sigue en la mesa.',
+  PLAYER_BLOCKED:
+    'Ese jugador tiene un movimiento sin resolver en otra mesa: resuélvelo allá primero.',
+  PHOTO_ALREADY_USED: 'Esa foto ya es el comprobante de otro movimiento. Toma la foto correcta.',
+  CHIPS_EXCEED_IN_PLAY: 'No hay tantas fichas en juego: revisa la cuenta.',
+  VOID_LATER_PURCHASES_FIRST:
+    'Primero anula las recargas y add-ons de ese jugador; después la entrada.',
   PURCHASE_NOT_AVAILABLE: 'Esa compra no está disponible.',
   PAYOUT_ALREADY_PAID: 'Ese pago ya se hizo.',
   HOUSE_PAYOUT_PENDING: 'Falta registrar el pago de la casa.',
@@ -66,6 +73,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   playerIds: 'los jugadores',
   photoSha256: 'la foto',
   finalChips: 'las fichas finales',
+  warningSeconds: 'los minutos del aviso (de 0 a 10)',
 };
 
 /** Un mensaje corto y claro para un error del negocio. */
@@ -86,6 +94,7 @@ export function messageFor(error: AppError): string {
   }
   if (error.code === 'INVALID_INPUT') {
     const field = details['field'];
+    if (field === 'playerCount') return 'La mesa sencilla es de 1 a 20 jugadores.';
     const label = typeof field === 'string' ? (FIELDS[field.split('.')[0] ?? field] ?? null) : null;
     return label === null ? MESSAGES.INVALID_INPUT : `Revisa ${label}.`;
   }
@@ -101,8 +110,24 @@ export function messageFor(error: AppError): string {
       ? `El pago es mayor que lo que se debe (${formatPesos(Math.abs(balance))}).`
       : MESSAGES.DEBT_PAYMENT_EXCEEDS_BALANCE;
   }
+  if (error.code === 'INVALID_BLIND_STRUCTURE') {
+    const index = details['index'];
+    if (details['reason'] === 'no_levels') return 'Pon al menos un nivel de juego.';
+    if (typeof index === 'number') {
+      return `Revisa la fila ${String(index + 1)}: la ciega grande no puede ser menor que la pequeña y los minutos deben ser más de 0.`;
+    }
+    return MESSAGES.INVALID_BLIND_STRUCTURE;
+  }
+  if (error.code === 'CHIPS_EXCEED_IN_PLAY') {
+    const max = details['max'];
+    return typeof max === 'number'
+      ? `No hay tantas fichas en juego: como mucho ${CHIPS.format(max)}.`
+      : MESSAGES.CHIPS_EXCEED_IN_PLAY;
+  }
   return MESSAGES[error.code];
 }
+
+const CHIPS = new Intl.NumberFormat('es-CO');
 
 const TIME = new Intl.DateTimeFormat('es-CO', {
   hour: 'numeric',

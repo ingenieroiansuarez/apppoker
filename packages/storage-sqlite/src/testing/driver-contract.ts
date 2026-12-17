@@ -39,14 +39,14 @@ const TABLE = 'CREATE TABLE t (id INTEGER PRIMARY KEY, n INTEGER, s TEXT)';
 
 export const DRIVER_CONTRACT: readonly DriverCheck[] = [
   {
-    name: 'corre varios comandos en un solo execute',
+    name: 'corre varias instrucciones de una vez',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(`${TABLE}; INSERT INTO t (id) VALUES (1); INSERT INTO t (id) VALUES (2);`);
       assertEqual(await db.query('SELECT id FROM t ORDER BY id'), [{ id: 1 }, { id: 2 }], 'filas');
     },
   },
   {
-    name: 'parámetros y filas con nombre de columna',
+    name: 'guarda y lee los datos con sus nombres',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(TABLE);
       await db.run('INSERT INTO t (id, n, s) VALUES (?, ?, ?)', [1, 42, 'hola']);
@@ -59,7 +59,7 @@ export const DRIVER_CONTRACT: readonly DriverCheck[] = [
     },
   },
   {
-    name: 'enteros grandes (fechas en ms y montos) vuelven como number exacto',
+    name: 'los montos y las horas grandes vuelven exactos',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(TABLE);
       for (const [id, n] of [
@@ -74,7 +74,7 @@ export const DRIVER_CONTRACT: readonly DriverCheck[] = [
     },
   },
   {
-    name: 'null y texto con tildes, eñes y emoji',
+    name: 'guarda vacíos y texto con tildes, eñes y emojis',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(TABLE);
       const s = 'Ñandú pagó $1.250.000 🂡';
@@ -83,7 +83,7 @@ export const DRIVER_CONTRACT: readonly DriverCheck[] = [
     },
   },
   {
-    name: 'commit guarda y rollback descarta',
+    name: 'lo confirmado queda y lo cancelado se descarta',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(TABLE);
       await db.begin();
@@ -96,7 +96,7 @@ export const DRIVER_CONTRACT: readonly DriverCheck[] = [
     },
   },
   {
-    name: 'una violación de restricción rechaza la promesa',
+    name: 'rechaza los datos que rompen las reglas de la base',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(TABLE);
       await db.run('INSERT INTO t (id) VALUES (1)');
@@ -105,7 +105,7 @@ export const DRIVER_CONTRACT: readonly DriverCheck[] = [
     },
   },
   {
-    name: 'RAISE(ABORT) de un trigger rechaza con su mensaje',
+    name: 'las reglas de "nada se borra" frenan con su mensaje',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(`${TABLE};
         CREATE TRIGGER t_no_delete BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT, 'Nada se borra'); END;`);
@@ -115,7 +115,7 @@ export const DRIVER_CONTRACT: readonly DriverCheck[] = [
     },
   },
   {
-    name: 'CHECK con typeof rechaza decimales en columnas de plata',
+    name: 'no acepta decimales en la plata',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute("CREATE TABLE m (amount INTEGER CHECK (typeof(amount) = 'integer'))");
       await db.run('INSERT INTO m VALUES (?)', [100_000]);
@@ -135,7 +135,7 @@ export const DRIVER_CONTRACT: readonly DriverCheck[] = [
     },
   },
   {
-    name: 'changes() cuenta las filas del último UPDATE',
+    name: 'cuenta las filas que cambió',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(TABLE);
       await db.run('INSERT INTO t (id, n) VALUES (1, 0)');
@@ -146,7 +146,7 @@ export const DRIVER_CONTRACT: readonly DriverCheck[] = [
     },
   },
   {
-    name: 'las llaves foráneas se respetan con PRAGMA foreign_keys = ON',
+    name: 'no deja datos que apunten a algo que no existe',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(`PRAGMA foreign_keys = ON;
         CREATE TABLE p (id TEXT PRIMARY KEY);
@@ -155,7 +155,7 @@ export const DRIVER_CONTRACT: readonly DriverCheck[] = [
     },
   },
   {
-    name: 'ON CONFLICT ... DO UPDATE (upsert) está disponible',
+    name: 'guarda o actualiza en un solo paso',
     run: async (db: SqlDriver): Promise<void> => {
       await db.execute(TABLE);
       const upsert =

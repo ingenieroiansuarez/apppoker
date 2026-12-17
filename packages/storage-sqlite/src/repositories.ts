@@ -1,4 +1,9 @@
-import { PAYMENT_METHODS, type PaymentMethod, type TransactionKind } from '@poker/core';
+import {
+  PAYMENT_METHODS,
+  type BlindLevel,
+  type PaymentMethod,
+  type TransactionKind,
+} from '@poker/core';
 import {
   DEFAULT_SETTINGS,
   type Actor,
@@ -12,6 +17,7 @@ import {
   type Purchase,
   type Repositories,
   type Session,
+  type SessionClock,
   type SessionPlayer,
   type SessionTransaction,
   type SessionType,
@@ -78,8 +84,9 @@ export function sqliteRepositories(db: SqlDriver): Repositories {
       list: () => many('SELECT * FROM players ORDER BY rowid', [], toPlayer),
       insert: (p) =>
         db.run(
-          `INSERT INTO players (id, name, phone, active, created_at, pin, failed_attempts, locked_until)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO players (id, name, phone, active, created_at, pin, failed_attempts, locked_until,
+             session_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             p.id,
             p.name,
@@ -89,6 +96,7 @@ export function sqliteRepositories(db: SqlDriver): Repositories {
             pinToText(p.pin),
             p.failedAttempts,
             p.lockedUntil,
+            p.sessionId,
           ],
         ),
       update: (p) =>
@@ -116,15 +124,15 @@ export function sqliteRepositories(db: SqlDriver): Repositories {
         db.run(
           `INSERT INTO sessions (type, status, house_fee, buy_in_amount, buy_in_chips, rebuy_amount,
              rebuy_chips, add_on_amount, add_on_chips, payout_bps, created_at, settling_at, closed_at,
-             ledger_hash, id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             ledger_hash, simple, id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           sessionParams(s),
         ),
       update: (s) =>
         updateOne(
           `UPDATE sessions SET type = ?, status = ?, house_fee = ?, buy_in_amount = ?, buy_in_chips = ?,
              rebuy_amount = ?, rebuy_chips = ?, add_on_amount = ?, add_on_chips = ?, payout_bps = ?,
-             created_at = ?, settling_at = ?, closed_at = ?, ledger_hash = ?
+             created_at = ?, settling_at = ?, closed_at = ?, ledger_hash = ?, simple = ?
            WHERE id = ?`,
           sessionParams(s),
           `session ${s.id}`,
@@ -159,6 +167,18 @@ export function sqliteRepositories(db: SqlDriver): Repositories {
         many(
           'SELECT * FROM transactions WHERE session_id = ? ORDER BY rowid',
           [sessionId],
+          toTransaction,
+        ),
+      listByPlayer: (playerId) =>
+        many(
+          'SELECT * FROM transactions WHERE player_id = ? ORDER BY rowid',
+          [playerId],
+          toTransaction,
+        ),
+      listByPhoto: (photo) =>
+        many(
+          'SELECT * FROM transactions WHERE photo_sha256 = ? ORDER BY rowid',
+          [photo],
           toTransaction,
         ),
       insert: (t) =>
@@ -242,6 +262,32 @@ export function sqliteRepositories(db: SqlDriver): Repositories {
            WHERE id = ?`,
           payoutParams(p),
           `payout ${p.id}`,
+        ),
+    },
+
+    clocks: {
+      get: (sessionId) =>
+        one('SELECT * FROM session_clocks WHERE session_id = ?', [sessionId], toClock),
+      save: (c) =>
+        db.run(
+          `INSERT INTO session_clocks (levels_json, status, anchor_level, anchor_started_at, paused_at,
+             warning_seconds, updated_at, session_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (session_id) DO UPDATE SET
+             levels_json = excluded.levels_json, status = excluded.status,
+             anchor_level = excluded.anchor_level, anchor_started_at = excluded.anchor_started_at,
+             paused_at = excluded.paused_at, warning_seconds = excluded.warning_seconds,
+             updated_at = excluded.updated_at`,
+          [
+            JSON.stringify(c.levels),
+            c.status,
+            c.anchorLevel,
+            c.anchorStartedAt,
+            c.pausedAt,
+            c.warningSeconds,
+            c.updatedAt,
+            c.sessionId,
+          ],
         ),
     },
 
@@ -362,6 +408,7 @@ function toPlayer(row: SqlRow): Player {
     pin: pinFromRow(row, 'pin'),
     failedAttempts: int(row, 'failed_attempts'),
     lockedUntil: intOrNull(row, 'locked_until'),
+    sessionId: textOrNull(row, 'session_id'),
   };
 }
 
@@ -391,6 +438,7 @@ function toSession(row: SqlRow): Session {
     settlingAt: intOrNull(row, 'settling_at'),
     closedAt: intOrNull(row, 'closed_at'),
     ledgerHash: textOrNull(row, 'ledger_hash'),
+    simple: bool(row, 'simple'),
   };
 }
 
@@ -411,6 +459,7 @@ function sessionParams(s: Session): SqlValue[] {
     s.settlingAt,
     s.closedAt,
     s.ledgerHash,
+    s.simple ? 1 : 0,
     s.id,
   ];
 }
@@ -548,4 +597,41 @@ function toAuditEntry(row: SqlRow): AuditEntry {
     before: json(row, 'before_json'),
     after: json(row, 'after_json'),
   };
+}
+
+function toClock(row: SqlRow): SessionClock {
+  return {
+    sessionId: text(row, 'session_id'),
+    levels: toLevels(json(row, 'levels_json')),
+    status: oneOf(row, 'status', ['idle', 'running', 'paused'] as const),
+    anchorLevel: int(row, 'anchor_level'),
+    anchorStartedAt: int(row, 'anchor_started_at'),
+    pausedAt: intOrNull(row, 'paused_at'),
+    warningSeconds: int(row, 'warning_seconds'),
+    updatedAt: int(row, 'updated_at'),
+  };
+}
+
+/** Los niveles vienen de un JSON guardado: se revisa cada campo en vez de confiar en él. */
+function toLevels(value: unknown): BlindLevel[] {
+  if (!Array.isArray(value)) throw new Error('levels_json no es una lista');
+  return value.map((item: unknown) => {
+    if (typeof item !== 'object' || item === null) throw new Error('Nivel inválido');
+    const level = item as Record<string, unknown>;
+    const number = (name: string): number => {
+      const field = level[name];
+      if (typeof field !== 'number' || !Number.isSafeInteger(field)) {
+        throw new Error(`Nivel inválido: ${name}`);
+      }
+      return field;
+    };
+    if (typeof level['isBreak'] !== 'boolean') throw new Error('Nivel inválido: isBreak');
+    return {
+      smallBlind: number('smallBlind'),
+      bigBlind: number('bigBlind'),
+      ante: number('ante'),
+      minutes: number('minutes'),
+      isBreak: level['isBreak'],
+    };
+  });
 }

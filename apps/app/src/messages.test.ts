@@ -7,6 +7,19 @@ describe('messageFor', () => {
     expect(messageFor({ code: 'PIN_FORMAT' })).toBe('El PIN debe tener 4 dígitos.');
   });
 
+  it('la mesa sencilla dice su rango de jugadores', () => {
+    expect(messageFor({ code: 'INVALID_INPUT', details: { field: 'playerCount' } })).toBe(
+      'La mesa sencilla es de 1 a 20 jugadores.',
+    );
+  });
+
+  it('fichas de más dice el máximo en juego', () => {
+    expect(messageFor({ code: 'CHIPS_EXCEED_IN_PLAY', details: { max: 15_000 } })).toMatch(
+      /15.000/,
+    );
+    expect(messageFor({ code: 'CHIPS_EXCEED_IN_PLAY' })).toMatch(/revisa/);
+  });
+
   it('PIN incorrecto, con o sin bloqueo', () => {
     expect(messageFor({ code: 'PIN_INVALID', details: { lockedUntil: null } })).toBe(
       'PIN incorrecto.',

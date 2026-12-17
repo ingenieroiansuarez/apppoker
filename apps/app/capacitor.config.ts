@@ -6,6 +6,8 @@ const config: CapacitorConfig = {
   appId: 'co.cuentaspoker.app',
   appName: 'Cuentas Póker',
   webDir: 'dist',
+  // El negro de la marca detrás de la web, para que no haya un destello blanco al abrir.
+  backgroundColor: '#0a0a0b',
   android: {
     // Sin tráfico en claro: la app no habla con ningún servidor.
     allowMixedContent: false,
@@ -16,7 +18,7 @@ const config: CapacitorConfig = {
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_notify',
-      iconColor: '#047857',
+      iconColor: '#e01e2f',
     },
   },
 };

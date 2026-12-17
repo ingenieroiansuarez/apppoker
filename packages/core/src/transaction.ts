@@ -76,6 +76,18 @@ export function countsTowardPot(tx: Transaction): boolean {
   return transactionStatus(tx) === 'authorized';
 }
 
+/**
+ * Fichas que siguen en la mesa: las de los movimientos que cuentan menos las anotadas a quienes ya se
+ * fueron (docs/03, "Control en la mesa"). Nadie se puede ir con más que esto.
+ */
+export function chipsInPlay(
+  transactions: readonly Transaction[],
+  departedChips: readonly number[],
+): number {
+  const bought = transactions.filter(countsTowardPot).reduce((sum, tx) => sum + tx.chips, 0);
+  return bought - departedChips.reduce((sum, chips) => sum + chips, 0);
+}
+
 export function isPlayerBlocked(playerId: string, transactions: readonly Transaction[]): boolean {
   return transactions.some((tx) => tx.playerId === playerId && isUnresolved(tx));
 }
@@ -121,6 +133,19 @@ export function authorizeTransaction(
   if (tx.confirmedAt === null) {
     return err(domainError('TRANSACTION_NOT_CONFIRMED', { id: tx.id }));
   }
+  return ok({ ...tx, authorizedAt: at });
+}
+
+/**
+ * Mesa sencilla (docs/03): el banquero autoriza al registrar, sin foto y sin el PIN del jugador. Que la
+ * mesa sea sencilla lo valida quien llama.
+ */
+export function authorizeWithoutProof(
+  tx: Transaction,
+  at: number,
+): Result<Transaction, DomainError> {
+  const checked = requireUnresolved(tx);
+  if (!checked.ok) return checked;
   return ok({ ...tx, authorizedAt: at });
 }
 

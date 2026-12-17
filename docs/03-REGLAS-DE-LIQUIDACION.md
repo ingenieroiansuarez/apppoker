@@ -11,6 +11,23 @@ Todo esto vive en `packages/core` como funciones puras, con pruebas Vitest. Los 
 - **Cuota de la casa** = valor fijo de la partida (por defecto $100.000). Si es mayor que lo que entró, se limita a lo que entró y se avisa.
 - **Pozo** = Entró − Cuota de la casa.
 - **(v2)** Un movimiento autorizado que se registró mal se **anula** con motivo (antes del cierre). Un movimiento anulado deja de contar, igual que uno rechazado, y no se borra.
+- **(2026-12-17) Mesa sencilla:** al crear una mesa el banquero puede escoger la mesa **sencilla**: se
+  dice cuántos jugadores hay y cada uno es un número (Jugador 1, 2, 3…), que existe solo esa noche y no
+  entra a la lista del grupo ni al ranking. En la mesa sencilla **el banquero registra y autoriza cada
+  movimiento de una vez, sin foto y sin el PIN del jugador** (decisión del dueño). Por eso en la mesa
+  sencilla nadie queda BLOQUEADO. La liquidación y el cuadre son los mismos de las demás mesas.
+- **(2026-12-17) Control en la mesa** (revisión de QA, `docs/qa/2026-12-17-revision.md`):
+  - **Fichas en juego** = fichas de los movimientos que cuentan (autorizados, ni rechazados ni anulados)
+    − las fichas anotadas a los que ya se fueron. **Un jugador que se va antes no puede irse con más
+    fichas de las que hay en juego.** La salida se puede **corregir** con motivo (el jugador vuelve a la
+    mesa y se anota otra vez); queda en `audit_log`.
+  - **Una foto es el comprobante de un solo movimiento.** No se acepta una foto (misma huella SHA-256) que
+    ya respalda otro movimiento vigente; sí la de uno rechazado o anulado (por ejemplo, para registrarlo
+    bien).
+  - **BLOQUEADO es en todas las mesas:** un jugador con un movimiento sin resolver en una mesa abierta no
+    puede comprar en ninguna otra.
+  - **La entrada no se anula mientras haya recargas o add-ons vigentes** de ese jugador en esa mesa: se
+    anulan primero esos.
 - **(v2) Orden de asiento:** el orden en que cada jugador entró a la partida. Es la clave estable de desempate.
 
 ## Reglas

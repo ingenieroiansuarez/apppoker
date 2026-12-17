@@ -1,10 +1,12 @@
 import {
   attachPhoto,
   authorizeTransaction as authorizeCore,
+  authorizeWithoutProof,
   confirmTransaction,
   createTransaction,
   err,
   isSha256Hex,
+  isUnresolved,
   ok,
   rejectTransaction as rejectCore,
   requireOpen,
@@ -17,7 +19,7 @@ import {
   type TransactionKind,
 } from '@poker/core';
 import { appError } from '../errors';
-import type { Actor, Session, SessionTransaction } from '../model';
+import type { Session, SessionTransaction } from '../model';
 import { checkPin } from '../pin';
 import type { Dependencies } from '../ports';
 import { loadSessionPlayer } from './sessions';
@@ -53,7 +55,8 @@ export interface RegisterTransactionInput {
 
 /**
  * El banquero registra una entrada, recarga o add-on. Monto y fichas salen de la configuración de la
- * partida. Queda pendiente hasta tener foto y la confirmación del jugador.
+ * partida. Queda pendiente hasta tener foto y la confirmación del jugador; en una mesa sencilla queda
+ * autorizado de una vez.
  */
 export function registerTransaction(
   deps: Dependencies,
@@ -72,16 +75,19 @@ export function registerTransaction(
     if (input.photoSha256 !== null && !isSha256Hex(input.photoSha256)) {
       return err(appError('INVALID_INPUT', { field: 'photoSha256' }));
     }
+    const blocked = await blockedElsewhere(tx, input.playerId, input.sessionId);
+    if (!blocked.ok) return blocked;
+    if (input.photoSha256 !== null) {
+      const unused = await requireUnusedPhoto(tx, input.photoSha256, null);
+      if (!unused.ok) return unused;
+    }
     const purchase = purchaseFor(session.value, input.kind);
     if (purchase === null) {
       return err(appError('PURCHASE_NOT_AVAILABLE', { kind: input.kind }));
     }
     const existing = await tx.repos.transactions.listBySession(input.sessionId);
     const hasBuyIn = existing.some(
-      (t) =>
-        t.playerId === input.playerId &&
-        t.kind === 'buy_in' &&
-        !['rejected', 'voided'].includes(transactionStatus(t)),
+      (t) => t.playerId === input.playerId && t.kind === 'buy_in' && isCurrent(t),
     );
     if (input.kind === 'buy_in' && hasBuyIn) {
       return err(
@@ -106,8 +112,51 @@ export function registerTransaction(
     const transaction: SessionTransaction = { ...created.value, sessionId: input.sessionId };
     await tx.repos.transactions.insert(transaction);
     await audit(tx, BANKER, 'transaction.create', entity(transaction), null, transaction);
-    return ok(transaction);
+    if (!session.value.simple) return ok(transaction);
+
+    // Mesa sencilla (docs/03): el banquero autoriza de una vez, sin foto ni PIN.
+    const authorized = authorizeWithoutProof(transaction, tx.now);
+    if (!authorized.ok) return authorized;
+    const updated: SessionTransaction = { ...authorized.value, sessionId: input.sessionId };
+    await tx.repos.transactions.update(updated);
+    await audit(tx, BANKER, 'transaction.authorize', entity(updated), transaction, updated);
+    return ok(updated);
   });
+}
+
+/** Lo rechazado y lo anulado ya no cuenta: su foto se puede volver a usar (docs/03). */
+const isCurrent = (t: Transaction) => !['rejected', 'voided'].includes(transactionStatus(t));
+
+/** BLOQUEADO es en todas las mesas: un movimiento sin resolver en otra mesa impide comprar aquí. */
+async function blockedElsewhere(
+  tx: Tx,
+  playerId: string,
+  sessionId: string,
+): Promise<AppResult<void>> {
+  const mine = await tx.repos.transactions.listByPlayer(playerId);
+  const stuck = mine.find((t) => t.sessionId !== sessionId && isUnresolved(t));
+  return stuck === undefined
+    ? ok(undefined)
+    : err(
+        appError('PLAYER_BLOCKED', {
+          playerId,
+          sessionId: stuck.sessionId,
+          transactionId: stuck.id,
+        }),
+      );
+}
+
+/** Una foto respalda un solo movimiento vigente (docs/03, "Control en la mesa"). */
+async function requireUnusedPhoto(
+  tx: Tx,
+  photoSha256: string,
+  ownId: string | null,
+): Promise<AppResult<void>> {
+  const users = await tx.repos.transactions.listByPhoto(photoSha256);
+  const other = users.find((t) => t.id !== ownId && isCurrent(t));
+  return other === undefined
+    ? ok(undefined)
+    : err(appError('PHOTO_ALREADY_USED', { transactionId: other.id }));
 }
 
 const entity = (transaction: SessionTransaction) => ({ type: 'transaction', id: transaction.id });
@@ -132,16 +181,19 @@ function transition(
   transactionId: string,
   action: string,
   apply: (transaction: Transaction, now: number) => Result<Transaction, DomainError>,
-  actor: Actor = BANKER,
+  guard: (tx: Tx, transaction: SessionTransaction) => Promise<AppResult<void>> = () =>
+    Promise.resolve(ok(undefined)),
 ): Promise<AppResult<SessionTransaction>> {
   return inTransaction(deps, async (tx) => {
     const loaded = await loadOpenTransaction(tx, transactionId);
     if (!loaded.ok) return loaded;
+    const allowed = await guard(tx, loaded.value);
+    if (!allowed.ok) return allowed;
     const applied = apply(loaded.value, tx.now);
     if (!applied.ok) return applied;
     const updated: SessionTransaction = { ...applied.value, sessionId: loaded.value.sessionId };
     await tx.repos.transactions.update(updated);
-    await audit(tx, actor, action, entity(updated), loaded.value, updated);
+    await audit(tx, BANKER, action, entity(updated), loaded.value, updated);
     return ok(updated);
   });
 }
@@ -153,8 +205,12 @@ export function attachTransactionPhoto(
   if (!isSha256Hex(input.photoSha256)) {
     return Promise.resolve(err(appError('INVALID_INPUT', { field: 'photoSha256' })));
   }
-  return transition(deps, input.transactionId, 'transaction.attach_photo', (t) =>
-    attachPhoto(t, input.photoSha256),
+  return transition(
+    deps,
+    input.transactionId,
+    'transaction.attach_photo',
+    (t) => attachPhoto(t, input.photoSha256),
+    (tx, t) => requireUnusedPhoto(tx, input.photoSha256, t.id),
   );
 }
 
@@ -214,7 +270,26 @@ export function voidTransaction(
   deps: Dependencies,
   input: { readonly transactionId: string; readonly reason: string },
 ): Promise<AppResult<SessionTransaction>> {
-  return transition(deps, input.transactionId, 'transaction.void', (t, now) =>
-    voidCore(t, now, input.reason),
+  return transition(
+    deps,
+    input.transactionId,
+    'transaction.void',
+    (t, now) => voidCore(t, now, input.reason),
+    laterPurchasesFirst,
   );
+}
+
+/** La entrada no se anula mientras haya recargas o add-ons vigentes de ese jugador (docs/03). */
+async function laterPurchasesFirst(
+  tx: Tx,
+  transaction: SessionTransaction,
+): Promise<AppResult<void>> {
+  if (transaction.kind !== 'buy_in') return ok(undefined);
+  const all = await tx.repos.transactions.listBySession(transaction.sessionId);
+  const later = all.filter(
+    (t) => t.playerId === transaction.playerId && t.kind !== 'buy_in' && isCurrent(t),
+  );
+  return later.length === 0
+    ? ok(undefined)
+    : err(appError('VOID_LATER_PURCHASES_FIRST', { transactionIds: later.map((t) => t.id) }));
 }

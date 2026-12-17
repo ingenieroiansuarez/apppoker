@@ -13,7 +13,7 @@ Decisiones ya tomadas: #4, #5, #6 y #13 (respondidas el 2026-12-17), #2 (repo `i
 | 5 | ¿La cuota fija de la casa aplica igual en torneos y en mesa libre? | H2 | **Respondida:** sí, $100.000 por noche en ambos, editable |
 | 6 | Valor por defecto de la ficha en mesa libre | H2 | **Respondida:** $100.000 son 10.000 fichas, o sea 1 ficha = $10 (editable) |
 | 7 | Torneos: ¿límite de recompras por jugador? | H3 | Sin límite, el banquero cierra el periodo |
-| 8 | Estructura de ciegas por defecto y duración de los niveles | H4 | 15 minutos por nivel, descanso cada 6 niveles |
+| 8 | Estructura de ciegas por defecto y duración de los niveles | H4 | **Se usó la propuesta (DT-018):** 15 minutos por nivel, 12 niveles, descanso de 10 minutos cada 6 niveles, aviso 1 minuto antes; la ciega grande inicial es 1/100 de las fichas de la entrada. Todo editable |
 | 9 | Sonido de la alarma | H4 | Campana fuerte + vibración |
 | 10 | ¿Más de un banquero por grupo, o un suplente? | H5 | **(v2)** Un banquero por celular; el suplente recibe el celular o un respaldo. Varios banqueros: fase 3 |
 | 11 | ¿Publicar en Play Store más adelante? | H6 | No por ahora; APK desde GitHub Releases |

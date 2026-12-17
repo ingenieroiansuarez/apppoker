@@ -12,10 +12,12 @@
  *   celular puede traer una versión vieja (docs/02, "Riesgos").
  */
 
-const isInt = (column: string) => `typeof(${column}) = 'integer'`;
-const isIntOrNull = (column: string) => `(${column} IS NULL OR typeof(${column}) = 'integer')`;
-const isMethod = (column: string) => `${column} IN ('cash', 'nequi', 'daviplata', 'bank')`;
-const isSha256OrNull = (column: string) =>
+export const isInt = (column: string): string => `typeof(${column}) = 'integer'`;
+export const isIntOrNull = (column: string): string =>
+  `(${column} IS NULL OR typeof(${column}) = 'integer')`;
+export const isMethod = (column: string): string =>
+  `${column} IN ('cash', 'nequi', 'daviplata', 'bank')`;
+export const isSha256OrNull = (column: string): string =>
   `(${column} IS NULL OR (length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*'))`;
 
 const TABLES = `

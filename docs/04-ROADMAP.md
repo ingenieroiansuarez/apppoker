@@ -72,9 +72,16 @@ pasa, la foto se guarda, y las tres notificaciones suenan **con la pantalla apag
 - [ ] Registrar entrada/recarga: jugador, medio, foto (cámara o galería, comprimida).
 - [ ] El jugador confirma con su PIN. Autorizar, rechazar y anular con motivo. **BLOQUEADO** visible.
 - ~~Gastos con quiénes lo comparten.~~ No van en la app: decisión del dueño (`06` #13, DT-012).
+- [ ] **Mesa sencilla** (2026-12-17, pedido del dueño): al crear la mesa se escoge la cantidad de
+      jugadores, que son números solo de esa noche (Jugador 1, 2, 3…); el banquero autoriza al registrar,
+      sin foto ni PIN (`03`, "Mesa sencilla"). A cada número se le puede poner nombre en la noche.
+- [ ] **Buscar en los contactos** (2026-12-17): el nombre y el celular del jugador se toman de la libreta
+      del celular (DT-013); escribirlos a mano sigue igual.
 - [ ] Salida anticipada (fichas al salir; se le paga al cierre).
 - [ ] Cierre: fichas finales, vista previa, liquidación, pagos, cuadre por cuenta, finalizar, huella.
-- [ ] Resumen por WhatsApp (con la huella) y respaldo automático al finalizar; exportar e importar.
+- [ ] Resumen por WhatsApp (con la huella) y respaldo automático al finalizar.
+- [x] **Respaldo adelantado (2026-12-17, DT-014):** automático en Documentos/CuentasPoker cuando algo
+      cambia, manual desde Ajustes y restaurar en un celular nuevo.
 - [ ] `audit_log` en cada caso de uso.
 - [ ] Playwright sobre la build web (driver sql.js): el caso 1 completo.
 
@@ -92,11 +99,14 @@ otra instalación da la misma huella.
 
 ### H4 — Reloj de ciegas y alarma
 
-- [ ] Plantillas con descansos; generador de ciegas.
-- [ ] Reloj derivado (reglas formales de `03`): iniciar, pausar, reanudar, saltar, volver, ajustar.
-- [ ] Pantalla de reloj grande, siempre encendida.
-- [ ] Todas las alarmas restantes programadas al iniciar/reanudar; aviso previo configurable.
-- [ ] Aviso si cambia la hora del celular.
+Adelantado por pedido del dueño (2026-12-17), en todas las mesas, también la sencilla (DT-018).
+
+- [x] Generador de ciegas con descansos, editable nivel por nivel. Plantillas guardadas: pendiente.
+- [x] Reloj derivado (reglas formales de `03`): iniciar, pausar, reanudar, saltar, volver, ajustar.
+- [x] Pantalla de reloj grande, siempre encendida.
+- [x] Todas las alarmas restantes programadas en cada cambio; aviso previo configurable.
+- [x] Aviso si cambia la hora del celular.
+- [ ] Prueba en el celular del banquero (el criterio de abajo).
 
 **Listo cuando:** en el celular del banquero, con pantalla apagada y en modo normal, suenan tres cambios de
 nivel seguidos y el aviso previo; el resultado con modo silencio queda documentado.

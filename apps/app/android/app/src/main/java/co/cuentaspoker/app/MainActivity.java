@@ -21,6 +21,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Los plugins propios de la app se registran antes de que arranque el puente.
+        registerPlugin(ContactPickerPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         createAlarmChannel();

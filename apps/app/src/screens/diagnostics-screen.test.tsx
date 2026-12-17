@@ -51,6 +51,8 @@ describe('foto y alarmas', () => {
         at: [new Date('2026-12-17T01:00:30Z'), new Date('2026-12-17T01:00:40Z')],
         warnings: [],
       }),
+    exactAlarmsAllowed: () => Promise.resolve(true),
+    allowExactAlarms: () => Promise.resolve(true),
     ...overrides,
   });
 
@@ -108,5 +110,25 @@ describe('foto y alarmas', () => {
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fail(new Error('Sin permiso de cámara.'));
     expect((await screen.findByRole('alert')).textContent).toBe('Sin permiso de cámara.');
+  });
+
+  it('si Android no deja alarmas exactas, lo dice y ofrece permitirlas', async () => {
+    let asked = 0;
+    render(
+      <App
+        runSelfTest={pending}
+        device={device({
+          exactAlarmsAllowed: () => Promise.resolve(false),
+          allowExactAlarms: () => {
+            asked += 1;
+            return Promise.resolve(true);
+          },
+        })}
+      />,
+    );
+    expect(await screen.findByText(/todavía no deja/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Permitir alarmas a tiempo' }));
+    expect(await screen.findByText(/sonar las alarmas a tiempo/)).toBeDefined();
+    expect(asked).toBe(1);
   });
 });

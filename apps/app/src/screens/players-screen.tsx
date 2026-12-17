@@ -3,14 +3,19 @@ import {
   listPlayers,
   resetPlayerPin,
   setPlayerActive,
+  unlockApp,
   updatePlayer,
   type Player,
 } from '@poker/application';
 import { useCallback, useEffect, useState } from 'react';
 import { useDeps } from '../deps-context';
+import { BACK_LEVEL, useBackHandler } from '../back-button';
+import { useScreenChange } from '../screen-change';
 import { messageFor } from '../messages';
 import { NewPinFlow } from '../new-pin-flow';
-import { Button, ErrorText, Section, TextField } from '../ui';
+import { useContacts } from '../contacts';
+import { Button, ChipAvatar, ErrorText, Notice, PinPad, runBusy, Section, TextField } from '../ui';
+import { Icon } from '../brand';
 import { HandOver } from './hand-over';
 
 const byName = new Intl.Collator('es-CO', { sensitivity: 'base' });
@@ -35,12 +40,27 @@ type View =
   | { readonly kind: 'new' }
   | { readonly kind: 'new-pin'; readonly name: string; readonly phone: string }
   | { readonly kind: 'detail'; readonly playerId: string }
-  | { readonly kind: 'reset-pin'; readonly playerId: string };
+  | { readonly kind: 'reset-pin'; readonly playerId: string; readonly bankerPin: string | null };
 
 export function PlayersScreen(): React.JSX.Element {
   const deps = useDeps();
   const [players, setPlayers] = useState<Player[] | null>(null);
   const [view, setView] = useState<View>({ kind: 'list' });
+  useScreenChange(view);
+  useBackHandler(
+    BACK_LEVEL.tab,
+    view.kind === 'list'
+      ? null
+      : () => {
+          setView(
+            view.kind === 'reset-pin'
+              ? { kind: 'detail', playerId: view.playerId }
+              : view.kind === 'new-pin'
+                ? { kind: 'new' }
+                : { kind: 'list' },
+          );
+        },
+  );
   const [notice, setNotice] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -59,7 +79,7 @@ export function PlayersScreen(): React.JSX.Element {
 
   if (players === null) {
     return (
-      <p role="status" className="text-emerald-300">
+      <p role="status" className="text-ink-300">
         Cargando…
       </p>
     );
@@ -144,7 +164,7 @@ export function PlayersScreen(): React.JSX.Element {
           notice={notice}
           onResetPin={() => {
             setNotice(null);
-            setView({ kind: 'reset-pin', playerId: player.id });
+            setView({ kind: 'reset-pin', playerId: player.id, bankerPin: null });
           }}
         />
       );
@@ -152,6 +172,36 @@ export function PlayersScreen(): React.JSX.Element {
     case 'reset-pin': {
       const player = players.find((p) => p.id === view.playerId);
       if (player === undefined) throw new Error(`Jugador ${view.playerId} no está en la lista`);
+      const bankerPin = view.bankerPin;
+      if (bankerPin === null) {
+        // Solo la banca reinicia un PIN (docs/01).
+        return (
+          <div className="flex flex-col gap-4">
+            <Section title={`PIN nuevo para ${player.name}`}>
+              <p className="mb-4 text-sm text-ink-300">
+                Primero la banca pone su PIN. Después le pasas el celular a {player.name}.
+              </p>
+              <PinPad
+                title="PIN de la banca"
+                onComplete={async (pin) => {
+                  const result = await unlockApp(deps, pin);
+                  if (!result.ok) return messageFor(result.error);
+                  setView({ kind: 'reset-pin', playerId: player.id, bankerPin: pin });
+                  return null;
+                }}
+              />
+            </Section>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setView({ kind: 'detail', playerId: player.id });
+              }}
+            >
+              Cancelar
+            </Button>
+          </div>
+        );
+      }
       return (
         <HandOver
           name={player.name}
@@ -162,7 +212,11 @@ export function PlayersScreen(): React.JSX.Element {
           <NewPinFlow
             title={`${player.name}: escribe tu PIN nuevo`}
             onPin={async (pin) => {
-              const result = await resetPlayerPin(deps, { playerId: player.id, newPin: pin });
+              const result = await resetPlayerPin(deps, {
+                playerId: player.id,
+                newPin: pin,
+                bankerPin,
+              });
               if (!result.ok) return messageFor(result.error);
               await reload();
               setNotice(`${player.name} tiene PIN nuevo.`);
@@ -174,14 +228,6 @@ export function PlayersScreen(): React.JSX.Element {
       );
     }
   }
-}
-
-function Notice({ text }: { readonly text: string | null }): React.JSX.Element | null {
-  return text === null ? null : (
-    <p role="status" className="rounded-xl bg-emerald-800 px-3 py-2 text-sm font-medium">
-      {text}
-    </p>
-  );
 }
 
 function PlayerList({
@@ -200,10 +246,12 @@ function PlayerList({
   return (
     <div className="flex flex-col gap-4">
       <Notice text={notice} />
-      <Button onClick={onNew}>Agregar jugador</Button>
+      <Button variant="brand" icon="plus" onClick={onNew}>
+        Agregar jugador
+      </Button>
       <Section title={`En el grupo (${String(active.length)})`}>
         {active.length === 0 ? (
-          <p className="text-sm text-emerald-300">
+          <p className="text-sm text-ink-400">
             Todavía no hay jugadores. Agrega a los del grupo: cada uno crea su PIN en este celular.
           </p>
         ) : (
@@ -211,8 +259,8 @@ function PlayerList({
         )}
       </Section>
       {inactive.length === 0 ? null : (
-        <details className="rounded-2xl bg-emerald-900/40 p-4">
-          <summary className="min-h-8 cursor-pointer font-semibold">
+        <details className="surface p-4">
+          <summary className="min-h-8 cursor-pointer font-display font-bold text-ivory-300">
             Inactivos ({inactive.length})
           </summary>
           <div className="pt-3">
@@ -232,7 +280,7 @@ function PlayerRows({
   readonly onOpen: (playerId: string) => void;
 }): React.JSX.Element {
   return (
-    <ul className="flex flex-col divide-y divide-emerald-800">
+    <ul className="flex flex-col gap-2">
       {players.map((player) => (
         <li key={player.id}>
           <button
@@ -240,10 +288,14 @@ function PlayerRows({
             onClick={() => {
               onOpen(player.id);
             }}
-            className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left"
+            className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-white/[0.06] bg-ink-850 px-3 py-2 text-left transition-transform active:scale-[0.98]"
           >
-            <span className="font-medium">{player.name}</span>
-            <span className="text-sm text-emerald-400">{player.phone ?? ''}</span>
+            <ChipAvatar name={player.name} size={42} faded={!player.active} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-bold text-ivory-50">{player.name}</span>
+              <span className="text-sm text-ink-400">{player.phone ?? ''}</span>
+            </span>
+            <Icon name="chevron" size={18} className="text-ink-400" />
           </button>
         </li>
       ))}
@@ -272,6 +324,21 @@ function PlayerForm({
   const [phone, setPhone] = useState(initial.phone);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const contacts = useContacts();
+
+  const fromContacts = async (picker: NonNullable<typeof contacts>): Promise<void> => {
+    setError(null);
+    try {
+      const contact = await picker.pick();
+      if (contact === null) return;
+      setName(contact.name);
+      setPhone(contact.phone ?? '');
+    } catch (failure) {
+      setError(
+        failure instanceof Error ? failure.message : 'No se pudo abrir los contactos del celular.',
+      );
+    }
+  };
 
   const submit = async (): Promise<void> => {
     if (name.trim().length === 0) {
@@ -285,10 +352,7 @@ function PlayerForm({
       );
       return;
     }
-    setBusy(true);
-    const failure = await onSubmit(name.trim(), phone);
-    setBusy(false);
-    setError(failure);
+    await runBusy(setBusy, setError, () => onSubmit(name.trim(), phone));
   };
 
   return (
@@ -300,6 +364,17 @@ function PlayerForm({
           void submit();
         }}
       >
+        {contacts === null ? null : (
+          <Button
+            variant="secondary"
+            icon="phone"
+            onClick={() => {
+              void fromContacts(contacts);
+            }}
+          >
+            Buscar en mis contactos
+          </Button>
+        )}
         <TextField
           label="Nombre o apodo"
           value={name}
@@ -364,7 +439,7 @@ function PlayerDetail({
 
   return (
     <div className="flex flex-col gap-4">
-      <Button variant="secondary" onClick={onBack}>
+      <Button variant="ghost" onClick={onBack}>
         ← Jugadores
       </Button>
       <Notice text={notice} />
@@ -388,8 +463,8 @@ function PlayerDetail({
             Reiniciar su PIN
           </Button>
           {player.active && confirming ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-red-400 p-3">
-              <p className="text-sm">
+            <div className="animate-rise flex flex-col gap-3 rounded-2xl border border-chip-500/50 bg-chip-900/30 p-3">
+              <p className="text-sm text-ivory-300">
                 {player.name} no aparecerá para mesas nuevas. No se borra nada: su historial y sus
                 deudas se conservan, y se puede volver a activar.
               </p>

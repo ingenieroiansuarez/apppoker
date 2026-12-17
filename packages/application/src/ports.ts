@@ -7,6 +7,7 @@ import type {
   PinHash,
   Player,
   Session,
+  SessionClock,
   SessionPlayer,
   SessionTransaction,
   Settings,
@@ -63,6 +64,10 @@ export interface TransactionRepository {
   get(id: string): Promise<SessionTransaction | null>;
   /** En orden de creación. */
   listBySession(sessionId: string): Promise<SessionTransaction[]>;
+  /** Los de un jugador en todas las partidas, en orden de creación (BLOQUEADO es en todas). */
+  listByPlayer(playerId: string): Promise<SessionTransaction[]>;
+  /** Los que tienen esta foto (una foto es el comprobante de un solo movimiento). */
+  listByPhoto(photoSha256: string): Promise<SessionTransaction[]>;
   insert(transaction: SessionTransaction): Promise<void>;
   update(transaction: SessionTransaction): Promise<void>;
 }
@@ -91,6 +96,12 @@ export interface DebtPaymentRepository {
   insert(payment: DebtPayment): Promise<void>;
 }
 
+export interface ClockRepository {
+  get(sessionId: string): Promise<SessionClock | null>;
+  /** Crea o reemplaza el reloj de la partida (hay uno por partida). */
+  save(clock: SessionClock): Promise<void>;
+}
+
 export interface AuditRepository {
   append(entry: AuditEntry): Promise<void>;
   list(): Promise<AuditEntry[]>;
@@ -106,6 +117,7 @@ export interface Repositories {
   readonly payouts: PayoutRepository;
   readonly debts: DebtRepository;
   readonly debtPayments: DebtPaymentRepository;
+  readonly clocks: ClockRepository;
   readonly audit: AuditRepository;
 }
 

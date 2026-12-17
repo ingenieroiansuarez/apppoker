@@ -321,3 +321,68 @@ describe('rechazar y anular', () => {
     expectErr(await authorizeTransaction(deps, { transactionId: transaction.id }), 'NOT_FOUND');
   });
 });
+
+describe('control en la mesa (docs/03, "Control en la mesa")', () => {
+  it('una foto respalda un solo movimiento vigente', async () => {
+    const { deps, ana, beto, session } = await table();
+    const first = await register(deps, session, ana, 'buy_in', PHOTO);
+    const reused = await registerTransaction(deps, {
+      sessionId: session.id,
+      playerId: beto.id,
+      kind: 'buy_in',
+      method: 'nequi',
+      photoSha256: PHOTO,
+    });
+    expect(expectErr(reused, 'PHOTO_ALREADY_USED').details).toEqual({ transactionId: first.id });
+
+    const later = await register(deps, session, beto, 'buy_in', null);
+    expectErr(
+      await attachTransactionPhoto(deps, { transactionId: later.id, photoSha256: PHOTO }),
+      'PHOTO_ALREADY_USED',
+    );
+    // La misma foto otra vez en el mismo movimiento no es reusar.
+    unwrap(await attachTransactionPhoto(deps, { transactionId: first.id, photoSha256: PHOTO }));
+  });
+
+  it('la foto de un movimiento rechazado o anulado sí se puede usar', async () => {
+    const { deps, ana, beto, session } = await table();
+    const first = await register(deps, session, ana, 'buy_in', PHOTO);
+    unwrap(await rejectTransaction(deps, { transactionId: first.id, reason: 'Era de Beto' }));
+    const second = await register(deps, session, beto, 'buy_in', PHOTO);
+    expect(second.photoSha256).toBe(PHOTO);
+  });
+
+  it('BLOQUEADO es en todas las mesas', async () => {
+    const { deps, ana, beto, session } = await table();
+    const other = await openCashGame(deps, [ana, beto]);
+    const stuck = await register(deps, session, ana);
+    const elsewhere = await registerTransaction(deps, {
+      sessionId: other.id,
+      playerId: ana.id,
+      kind: 'buy_in',
+      method: 'cash',
+      photoSha256: null,
+    });
+    expect(expectErr(elsewhere, 'PLAYER_BLOCKED').details).toEqual({
+      playerId: ana.id,
+      sessionId: session.id,
+      transactionId: stuck.id,
+    });
+    // Beto no tiene nada pendiente; y en su propia mesa Ana sigue pudiendo registrar.
+    await register(deps, other, beto);
+    unwrap(await rejectTransaction(deps, { transactionId: stuck.id, reason: 'Duplicado' }));
+    await register(deps, other, ana);
+  });
+
+  it('la entrada no se anula mientras haya recargas vigentes', async () => {
+    const { deps, ana, session } = await table();
+    const buyIn = await buyAuthorized(deps, session, ana, pinFor(0));
+    const rebuy = await buyAuthorized(deps, session, ana, pinFor(0), 'rebuy');
+    const blocked = await voidTransaction(deps, { transactionId: buyIn.id, reason: 'Error' });
+    expect(expectErr(blocked, 'VOID_LATER_PURCHASES_FIRST').details).toEqual({
+      transactionIds: [rebuy.id],
+    });
+    unwrap(await voidTransaction(deps, { transactionId: rebuy.id, reason: 'Error' }));
+    unwrap(await voidTransaction(deps, { transactionId: buyIn.id, reason: 'Error' }));
+  });
+});

@@ -1,1 +1,229 @@
+/*
+ * Cuentas Póker — dirección "Paño y ficha" (17-dic-2026).
+ * Concepto: la app es la mesa. Paño verde ovalado, fichas rojas, todo sobre negro tinta.
+ * Arquetipo: objeto protagonista (la mesa) + dashboard vivo (el pozo).
+ * Material: negro #0A0A0B, paño #0F6B3B, ficha roja #E01E2F, marfil #F3EBDD.
+ * Ver .design/direcciones.md y DESIGN.md.
+ */
 @import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/bricolage-grotesque';
+
+@theme {
+  --font-sans: 'Manrope Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Manrope Variable', system-ui, sans-serif;
+
+  /* Negro tinta: el fondo y las superficies. */
+  --color-ink-950: #0a0a0b;
+  --color-ink-900: #111113;
+  --color-ink-850: #16161a;
+  --color-ink-800: #1d1d22;
+  --color-ink-700: #2a2a31;
+  --color-ink-600: #3a3a43;
+  --color-ink-400: #8b8b96;
+  --color-ink-300: #b4b4bd;
+
+  /* Marfil: el texto y las incrustaciones de la ficha. */
+  --color-ivory-50: #fbf8f2;
+  --color-ivory-100: #f3ebdd;
+  --color-ivory-300: #d9cdb6;
+
+  /* Rojo ficha: la marca. */
+  --color-chip-300: #ff8a93;
+  --color-chip-400: #ff4d5b;
+  --color-chip-500: #e01e2f;
+  --color-chip-600: #b81322;
+  --color-chip-700: #8c0d19;
+  --color-chip-900: #3d060c;
+
+  /* Verde paño: la mesa y las acciones que suman plata. */
+  --color-felt-300: #6ee7a5;
+  --color-felt-400: #34d27f;
+  --color-felt-500: #17a85c;
+  --color-felt-600: #0f8a4a;
+  --color-felt-700: #0f6b3b;
+  --color-felt-800: #0a4f2c;
+  --color-felt-900: #063a20;
+  --color-felt-950: #03230f;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --animate-shake: shake 420ms var(--ease-out-quint);
+  --animate-blocked: blocked 1.6s ease-in-out infinite;
+  --animate-rise: rise 420ms var(--ease-out-quint) both;
+
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20% {
+      transform: translateX(-10px);
+    }
+    40% {
+      transform: translateX(8px);
+    }
+    60% {
+      transform: translateX(-5px);
+    }
+    80% {
+      transform: translateX(3px);
+    }
+  }
+  @keyframes blocked {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgb(224 30 47 / 0.7);
+    }
+    50% {
+      box-shadow: 0 0 0 6px rgb(224 30 47 / 0);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    /* Lo enfocado no queda tapado por la barra de pestañas de abajo. */
+    scroll-padding-top: 1rem;
+    scroll-padding-bottom: 8rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-ink-950 font-sans text-ivory-100 antialiased;
+    /* Resplandor rojo arriba y un eco del paño abajo: profundidad sin imágenes. */
+    background-image:
+      radial-gradient(90% 32% at 50% -6%, rgb(224 30 47 / 0.14), transparent 70%),
+      radial-gradient(80% 28% at 50% 106%, rgb(15 107 59 / 0.16), transparent 70%);
+    background-attachment: fixed;
+    min-height: 100dvh;
+  }
+  /* Los montos siempre con cifras del mismo ancho: no bailan al cambiar. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* El título que recibe el foco al cambiar de pantalla no se marca: solo lo anuncia TalkBack. */
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-chip-400);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Superficie: tarjeta oscura con luz en el borde de arriba. */
+  .surface {
+    @apply rounded-3xl border border-white/[0.06] bg-ink-900/85;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 12px 32px -16px rgb(0 0 0 / 0.8);
+  }
+  /* El paño verde de la mesa. */
+  .felt {
+    background:
+      radial-gradient(ellipse at 50% 40%, rgb(255 255 255 / 0.08), transparent 60%),
+      radial-gradient(ellipse at center, var(--color-felt-700), var(--color-felt-900) 75%);
+  }
+}
+
+/* La entrada: la ficha cae girando sobre el paño y acuña el nombre. */
+@layer components {
+  .splash-felt {
+    animation: splash-felt 700ms var(--ease-out-quint) both;
+  }
+  .splash-chip {
+    perspective: 600px;
+    animation: splash-drop 950ms var(--ease-out-quint) both;
+  }
+  .splash-chip > svg {
+    animation: splash-spin 950ms var(--ease-out-quint) both;
+    filter: drop-shadow(0 18px 24px rgb(0 0 0 / 0.55));
+  }
+  .splash-shadow {
+    animation: splash-shadow 950ms var(--ease-out-quint) both;
+  }
+  .splash-title {
+    animation: splash-title 650ms var(--ease-out-quint) 820ms both;
+  }
+  .splash-tagline {
+    animation: rise 500ms var(--ease-out-quint) 1100ms both;
+  }
+  @keyframes splash-felt {
+    from {
+      opacity: 0;
+      scale: 0.7;
+    }
+    to {
+      opacity: 0.9;
+      scale: 1;
+    }
+  }
+  @keyframes splash-drop {
+    0% {
+      transform: translateY(-55vh);
+    }
+    70% {
+      transform: translateY(8px);
+    }
+    85% {
+      transform: translateY(-6px);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+  @keyframes splash-spin {
+    from {
+      transform: rotateY(0deg) rotateZ(-30deg);
+    }
+    to {
+      transform: rotateY(1080deg) rotateZ(0deg);
+    }
+  }
+  @keyframes splash-shadow {
+    0% {
+      opacity: 0;
+      scale: 0.2;
+    }
+    70%,
+    100% {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+  @keyframes splash-title {
+    from {
+      opacity: 0;
+      letter-spacing: 0.3em;
+      filter: blur(8px);
+    }
+    to {
+      opacity: 1;
+      letter-spacing: -0.025em;
+      filter: blur(0);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
