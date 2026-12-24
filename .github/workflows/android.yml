@@ -204,7 +204,7 @@ jobs:
     env:
       APP_VERSION_NAME: 0.1.${{ github.run_number }}
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.apk.outputs.prueba }}
           path: out
