@@ -33,7 +33,7 @@ jobs:
     steps:
       - name: Recuperar la llave de desarrollo
         id: key
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.android/debug.keystore
           key: android-debug-keystore-v1
@@ -120,7 +120,7 @@ jobs:
       - name: Recuperar la llave de desarrollo
         id: debug-key
         if: env.ANDROID_KEYSTORE_PATH == ''
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.android/debug.keystore
           key: android-debug-keystore-v1
